@@ -3,11 +3,15 @@
   "version": "0.0.0-dev",
   "private": true,
   "type": "module",
+  "engines": {
+    "bun": "1.4.5"
+  },
   "scripts": {
     "start": "bun src/server/index.ts",
     "sike": "bun src/cli/index.ts",
-    "build": "vite build && bun build src/server/index.ts src/cli/index.ts --target=bun --root=src --outdir=build",
-    "check": "tsc --noEmit && bun test && bun run build"
+    "typecheck": "tsc -p tsconfig.server.json && tsc -p tsconfig.client.json",
+    "build": "vite build && bun build src/server/index.ts src/cli/index.ts --target=bun --root=src --outdir=build --define SIKE_BUILD_VERSION=\\\"${SIKE_VERSION:-0.0.0-dev}\\\"",
+    "check": "bun run typecheck && bun test && bun run build"
   },
   "dependencies": {
     "hono": "^4",

@@ -1,12 +1,5 @@
-import { Database } from "bun:sqlite";
-import { createApp } from "./app";
+// server entry for `bun run start`; the cli runs the same thing as `sike serve`.
+import { parseEnv } from "./env";
+import { serve } from "./serve";
 
-const db = new Database(process.env.SIKE_DB ?? "sike.sqlite");
-db.exec("PRAGMA journal_mode = WAL");
-const app = createApp(db, process.env.SIKE_STATIC_DIR ?? "./dist");
-
-Bun.serve({
-  hostname: process.env.HOST ?? "0.0.0.0",
-  port: Number(process.env.PORT ?? 8090),
-  fetch: app.fetch,
-});
+serve(parseEnv(process.env));

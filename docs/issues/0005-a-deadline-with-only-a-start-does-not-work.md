@@ -1,5 +1,5 @@
 # a deadline with only a start does not work
-status: open
+status: closed
 
 in the task form, on a date, a deadline can be set with only an end, but not with only a start.
 
