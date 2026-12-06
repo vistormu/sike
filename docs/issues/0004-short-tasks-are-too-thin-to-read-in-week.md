@@ -1,5 +1,5 @@
 # short tasks are too thin to read in week
-status: open
+status: closed
 
 a task under an hour gets a block so thin that its name cannot be read.
 

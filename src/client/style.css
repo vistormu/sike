@@ -1,1 +1,108 @@
 @import "tailwindcss" source("./");
+@font-face {
+  font-family: "Space Grotesk";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("/fonts/space-grotesk-latin-500-normal.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Space Grotesk";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/space-grotesk-latin-700-normal.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Space Mono";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/space-mono-latin-400-normal.woff2") format("woff2");
+}
+
+/* static: every variable ships, used or not. task colors are picked per task at
+   runtime (var(--task-…)), so no class names them for tailwind to find. */
+@theme static {
+  /* use the approved figma scales */
+  --color-*: initial;
+  --font-*: initial;
+  --text-*: initial;
+  --shadow-*: initial;
+  --radius-*: initial;
+
+  --color-bg: #f7f3ea;
+  --color-surface: #ffffff;
+  --color-text: #141414;
+  --color-text-muted: #6b6355;
+  --color-border: #141414;
+  --color-divider: #e4dccb;
+  --color-accent: #f6de8a;
+  --color-danger: #e5484d;
+
+  --task-lavender: #c9b8f5;
+  --task-sky: #a9cbf2;
+  --task-apricot: #f8c08a;
+  --task-coral: #f4a3a0;
+  --task-mint: #a8e0c8;
+  --task-lime: #d4e69c;
+  --task-pink: #f5b5d3;
+  --task-sand: #e5d2b5;
+  --task-aqua: #9be0e5;
+  --task-periwinkle: #b5c2f5;
+  --task-peach: #f7c6b0;
+  --task-sage: #b8d9b0;
+
+  --spacing: 4px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --stroke-thin: 1px;
+  --stroke-thick: 2px;
+
+  /* text styles → text-display, text-title, text-body, text-strong, text-label,
+     text-mono. label also needs `uppercase`, mono also needs `font-mono`. */
+  --font-sans: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Space Mono", ui-monospace, monospace;
+
+  --text-display: 32px;
+  --text-display--line-height: 36px;
+  --text-display--letter-spacing: -0.01em;
+  --text-display--font-weight: 700;
+  --text-title: 20px;
+  --text-title--line-height: 24px;
+  --text-title--font-weight: 700;
+  --text-body: 15px;
+  --text-body--line-height: 20px;
+  --text-body--font-weight: 500;
+  --text-strong: 13px;
+  --text-strong--line-height: 16px;
+  --text-strong--font-weight: 700;
+  --text-label: 11px;
+  --text-label--line-height: 14px;
+  --text-label--letter-spacing: 0.08em;
+  --text-label--font-weight: 700;
+  --text-mono: 11px;
+  --text-mono--line-height: 14px;
+  --text-mono--font-weight: 400;
+
+  /* effect style shadow/raised → shadow-raised. only the primary button of a view. */
+  --shadow-raised: 3px 3px 0 var(--color-border);
+}
+
+@layer base {
+  *, ::before, ::after { border-radius: 0; }
+  body {
+    background: var(--color-bg);
+    color: var(--color-text);
+    font-family: var(--font-sans);
+    font-size: var(--text-body);
+    line-height: var(--text-body--line-height);
+    font-weight: var(--text-body--font-weight);
+  }
+}

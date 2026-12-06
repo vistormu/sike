@@ -1,5 +1,5 @@
 # dragging does not work in pending
-status: open
+status: closed
 
 pending says drag to reorder within an area group (`docs/product/spec.md`). dragging a task does nothing.
 
