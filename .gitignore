@@ -9,9 +9,7 @@ build/
 .vite/
 
 # sqlite (wal mode)
-*.db
-*.db-wal
-*.db-shm
+*.db*
 *.sqlite
 *.sqlite-wal
 *.sqlite-shm

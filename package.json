@@ -1,14 +1,24 @@
 {
   "name": "sike",
+  "version": "0.0.0-dev",
   "private": true,
+  "type": "module",
   "scripts": {
-    "css": "tailwindcss -i view/ui/static/css/input.css -o view/ui/static/css/site.css --minify",
-    "css:watch": "tailwindcss -i view/ui/static/css/input.css -o view/ui/static/css/site.css --watch"
+    "start": "bun src/server/index.ts",
+    "sike": "bun src/cli/index.ts",
+    "build": "vite build && bun build src/server/index.ts src/cli/index.ts --target=bun --root=src --outdir=build",
+    "check": "tsc --noEmit && bun test && bun run build"
+  },
+  "dependencies": {
+    "hono": "^4",
+    "preact": "^10"
   },
   "devDependencies": {
-    "@fontsource/space-grotesk": "5.3.0",
-    "@fontsource/space-mono": "5.3.0",
-    "@tailwindcss/cli": "4.3.3",
-    "tailwindcss": "4.3.3"
+    "@tailwindcss/vite": "^4",
+    "@types/bun": "^1",
+    "fast-check": "^4",
+    "tailwindcss": "^4",
+    "typescript": "^5",
+    "vite": "^7"
   }
 }
