@@ -13,14 +13,14 @@ const VARIANTS: Record<ButtonVariant, string> = {
 
 // 36px tall; square buttons are 36px (or 48px when size is 48).
 export function Button({ variant = "default", square, size = 36, class: cls, type = "button", ...rest }:
-  JSX.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: ButtonVariant; square?: boolean; size?: 36 | 48 }) {
+  JSX.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: ButtonVariant; square?: boolean; size?: 36 | 48 | 56 }) {
   return (
     <button
       type={type}
       class={cx(
         "inline-flex shrink-0 select-none items-center justify-center gap-2 border-2 text-strong whitespace-nowrap disabled:opacity-40",
-        size === 48 ? "h-12" : "h-9",
-        square ? (size === 48 ? "w-12" : "w-9") : "px-4",
+        size === 56 ? "h-14" : size === 48 ? "h-12" : "h-9",
+        square ? (size === 56 ? "w-14" : size === 48 ? "w-12" : "w-9") : "px-4",
         VARIANTS[variant],
         cls as string,
       )}

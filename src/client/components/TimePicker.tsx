@@ -37,7 +37,6 @@ export function TimePicker({ text, onText, label, end = false }: {
           if (e.key === "ArrowDown") { e.preventDefault(); setOpen(true); setFocusIn(true); }
           if (e.key === "Enter") { e.preventDefault(); if (value) onText(value); setOpen(false); }
         }}
-        class="font-mono"
       />
       {open && (
         <div ref={list} class={cx(POPOVER, "max-h-60 w-full overflow-y-auto")} onMouseDown={e => e.preventDefault()}

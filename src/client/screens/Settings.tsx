@@ -2,7 +2,6 @@ import { useState } from "preact/hooks";
 import { AREA_COLORS, type Area, type User } from "../../shared/types";
 import { Button } from "../components/Button";
 import { Field, TextInput } from "../components/Field";
-import { GroupHeader } from "../components/GroupHeader";
 import { POPOVER, usePopover } from "../components/popover";
 import { Swatch } from "../components/Swatch";
 import { cx } from "../lib/ui";
@@ -32,8 +31,8 @@ function SavedInput({ value, save, label, mono }: {
 function AreaRow({ area }: { area: Area }) {
   const { open, setOpen, ref } = usePopover();
   return (
-    <li class="flex items-center gap-2">
-      <div ref={ref} class="relative">
+    <li class="flex items-end gap-3">
+      <div ref={ref} class="relative flex">
         <Swatch color={area.color} size={48} label={`${area.name} color`} onClick={() => setOpen(!open)} />
         {open && (
           <div class={cx(POPOVER, "grid w-max grid-cols-4 gap-2 p-2")}>
@@ -46,28 +45,44 @@ function AreaRow({ area }: { area: Area }) {
           </div>
         )}
       </div>
-      <div class="min-w-0 flex-1">
+      <div class="flex min-w-0 flex-1 flex-col gap-2">
+        <span class="text-label uppercase text-text-muted">{area.color}</span>
         <SavedInput label="Area name" value={area.name} save={name => store.updateArea(area.id, { name: name.trim() })} />
       </div>
-      <Button square size={48} aria-label={`delete ${area.name}`} onClick={() => void store.deleteArea(area.id)}>✕</Button>
+      <Button square size={48} aria-label={`delete ${area.name}`} onClick={() => void store.deleteArea(area.id)}>×</Button>
     </li>
   );
 }
 
-export function Settings({ state, user, leave }: { state: Snapshot; user: User; leave: () => void }) {
+const Label = ({ children }: { children: string }) => <h2 class="text-label uppercase text-text-muted">{children}</h2>;
+
+export function Settings({ state, user, back, leave }: { state: Snapshot; user: User; back: () => void; leave: () => void }) {
   const [sending, setSending] = useState(false);
   return (
     <div class="pb-24 md:pb-6">
-      <Header title="Settings" />
-      <div class="flex max-w-xl flex-col gap-6 px-4 md:px-6">
-        <section class="flex flex-col gap-3">
-          <div class="grid grid-cols-[1fr_96px] gap-2">
+      <Header title="Settings" back={back} slot={false} />
+      <div class="grid items-start gap-8 px-4 pt-6 md:grid-cols-2 md:grid-rows-[auto_auto_auto_1fr] md:px-8">
+        <section class="flex flex-col gap-3 md:col-start-1">
+          <Label>You</Label>
+          <div class="grid grid-cols-[1fr_96px] gap-3">
             <Field label="Name"><SavedInput label="Name" value={user.name} save={name => store.updateUser({ name: name.trim() })} /></Field>
             <Field label="Emoji"><SavedInput label="Emoji" value={user.emoji} save={emoji => store.updateUser({ emoji: emoji.trim() })} /></Field>
           </div>
-          <div class="flex items-end gap-2">
+        </section>
+
+        <section class="flex flex-col gap-3 md:col-start-2 md:row-span-4 md:row-start-1">
+          <Label>Areas</Label>
+          <ul class="flex flex-col gap-3">
+            {state.areas.map(a => <AreaRow key={a.id} area={a} />)}
+          </ul>
+          <Button class="self-start" onClick={() => void store.createArea({ name: "New area" })}>+ Add area</Button>
+        </section>
+
+        <section class="flex flex-col gap-3 md:col-start-1">
+          <Label>Notifications</Label>
+          <div class="flex items-end gap-3">
             <Field label="ntfy topic" class="flex-1">
-              <SavedInput label="ntfy topic" mono value={user.ntfy_topic} save={topic => store.updateUser({ ntfy_topic: topic.trim() })} />
+              <SavedInput label="ntfy topic" value={user.ntfy_topic} save={topic => store.updateUser({ ntfy_topic: topic.trim() })} />
             </Field>
             <Button size={48} disabled={sending || !user.ntfy_topic}
               onClick={async () => { setSending(true); await store.sendTestNotification(); setSending(false); }}>
@@ -76,16 +91,9 @@ export function Settings({ state, user, leave }: { state: Snapshot; user: User; 
           </div>
         </section>
 
-        <section class="flex flex-col gap-2">
-          <GroupHeader label="Areas" count={state.areas.length} />
-          <ul class="flex flex-col gap-2">
-            {state.areas.map(a => <AreaRow key={a.id} area={a} />)}
-          </ul>
-          <Button class="self-start" onClick={() => void store.createArea({ name: "New area" })}>+ Add area</Button>
-        </section>
-
-        <section>
-          <Button onClick={async () => { await store.selectUser(null); leave(); }}>Switch person</Button>
+        <section class="flex flex-col gap-3 md:col-start-1">
+          <Label>Person</Label>
+          <Button class="self-start" onClick={async () => { await store.selectUser(null); leave(); }}>Switch person</Button>
         </section>
       </div>
     </div>

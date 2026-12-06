@@ -132,12 +132,12 @@ export function Pending({ state, selected, tap, open }: ScreenProps) {
   return (
     <div class="pb-24 md:pb-6">
       <Header title="Pending" />
-      <div class="grid items-start gap-4 px-4 md:grid-cols-[repeat(auto-fill,minmax(280px,1fr))] md:px-6">
+      <div class="flex max-w-[704px] flex-col gap-4 px-4 pt-6 md:px-8">
         {groups.map(({ area, tasks }) => {
           const moving = drag !== null && tasks.some(x => x.id === drag.id);
           return (
             <section key={area.id} aria-label={area.name} class="border-2 border-border bg-surface">
-              <header class="flex h-9 items-center justify-between border-b-2 border-border px-3 text-strong" style={{ background: areaFill(area.color) }}>
+              <header class="flex h-8 items-center gap-2 border-b-2 border-border px-3 text-label uppercase" style={{ background: areaFill(area.color) }}>
                 <span class="truncate">{area.name}</span>
                 <span class="font-mono text-mono">{tasks.length}</span>
               </header>
@@ -151,7 +151,7 @@ export function Pending({ state, selected, tap, open }: ScreenProps) {
                         transition: dragging ? "none" : "transform 120ms",
                         zIndex: dragging ? 10 : undefined,
                       }}>
-                      <Row plate="card" id={`pending-${t.id}`} selected={selected === t.id || dragging}
+                      <Row plate="card" meta="::" id={`pending-${t.id}`} selected={selected === t.id || dragging}
                         onTap={() => { if (!suppressClick.current) tap(t.id); }}
                         onOpen={() => open(t.id)}
                         onPointerDown={e => down(e, t, i)}

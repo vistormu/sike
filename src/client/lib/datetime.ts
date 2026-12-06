@@ -1,6 +1,6 @@
 // typed date and time input: 24h times, day-first dates, and the short date
 // label. no dom, so the pickers and tests share it.
-import { addDays, daysBetween, formatDate, fromMinutes, isClockTime, isLocalDate } from "../../shared/time";
+import { addDays, daysBetween, formatDate, fromMinutes, isClockTime, isLocalDate, isoWeekday } from "../../shared/time";
 import type { ClockTime, LocalDate } from "../../shared/types";
 
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
@@ -100,4 +100,17 @@ export function shiftMonth(month: LocalDate, by: number): LocalDate {
 export function monthLabel(month: LocalDate): string {
   const name = MONTHS[Number(month.slice(5, 7)) - 1]!;
   return `${name[0]!.toUpperCase()}${name.slice(1)} ${month.slice(0, 4)}`;
+}
+
+const MONTH_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+// the monday-to-sunday week holding date, as "Oct 12 – 18 · week 42" (iso week).
+export function weekLabel(date: LocalDate): string {
+  const monday = addDays(date, 1 - isoWeekday(date));
+  const sunday = addDays(monday, 6);
+  const thursday = addDays(monday, 3);
+  const week = Math.floor(daysBetween(`${thursday.slice(0, 4)}-01-01`, thursday) / 7) + 1;
+  const m = (d: LocalDate) => MONTH_SHORT[Number(d.slice(5, 7)) - 1]!;
+  const end = m(monday) === m(sunday) ? String(Number(sunday.slice(8))) : `${m(sunday)} ${Number(sunday.slice(8))}`;
+  return `${m(monday)} ${Number(monday.slice(8))} – ${end} · week ${week}`;
 }

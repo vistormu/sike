@@ -1,18 +1,15 @@
 import type { Area } from "../../shared/types";
-import { cx } from "../lib/ui";
-import { Swatch } from "./Swatch";
+import { areaFill } from "../lib/ui";
 
-// one area in the task form's area picker.
+// one area in the task form's area picker: a color square (checked when
+// picked) and the name.
 export function AreaOption({ area, selected, onPick }: { area: Area; selected: boolean; onPick: () => void }) {
   return (
-    <button
-      type="button"
-      aria-pressed={selected}
-      onClick={onPick}
-      class={cx("flex h-9 items-center gap-2 border-2 px-2 text-strong", selected ? "border-border bg-accent" : "border-transparent")}
-    >
-      <Swatch color={area.color} />
-      {area.name}
+    <button type="button" aria-pressed={selected} onClick={onPick} class="flex h-10 items-center gap-2 text-left text-body">
+      <span class="flex size-7 shrink-0 items-center justify-center border-2 border-border text-strong" style={{ background: areaFill(area.color) }}>
+        {selected ? "✓" : ""}
+      </span>
+      <span class="min-w-0 truncate">{area.name}</span>
     </button>
   );
 }

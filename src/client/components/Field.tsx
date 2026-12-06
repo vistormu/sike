@@ -4,7 +4,7 @@ import { cx } from "../lib/ui";
 // a labelled control. labels name fields; there is no hint text.
 export function Field({ label, children, class: cls }: { label: string; children: ComponentChildren; class?: string }) {
   return (
-    <label class={cx("flex min-w-0 flex-col gap-1", cls)}>
+    <label class={cx("flex min-w-0 flex-col gap-2", cls)}>
       <span class="text-label uppercase text-text-muted">{label}</span>
       {children}
     </label>

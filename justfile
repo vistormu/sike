@@ -8,10 +8,16 @@ test:
 check:
     bun run check
 
+e2e:
+    bun run e2e
+
 # the image the homelab runs, built here to try it (github publishes it on a
-# v* tag). run it: docker run --rm -p 8090:8090 -v sike-data:/data sike:dev
+# v* tag). run it: docker (or podman) run --rm -p 8090:8090 -v sike-data:/data sike:dev
 image version="dev":
-    docker build --build-arg VERSION={{version}} -t sike:{{version}} .
+    #!/usr/bin/env bash
+    set -euo pipefail
+    cli=$(command -v docker || command -v podman) || { echo "no docker or podman"; exit 1; }
+    "$cli" build --build-arg VERSION={{version}} -t sike:{{version}} .
 
 # tags main and pushes the tag; github tests it and publishes
 # ghcr.io/vistormu/sike:<version> (.github/workflows/image.yml), which the

@@ -84,35 +84,43 @@ export function TaskForm({ state, today, day, kind, task, close }: {
     await store.deleteTask(task.id);
   }
 
+  const save_ = <Button type="submit" variant="primary" disabled={busy}>Save</Button>;
   return (
-    <form ref={formRef} onSubmit={save} class="flex flex-col gap-4 p-4 md:p-6">
-      <div class="flex items-center gap-2">
-        <h2 class="min-w-0 flex-1 truncate text-title">{task ? "Edit task" : "New task"}</h2>
-        <Button variant="ghost" square aria-label="close" onClick={close}>✕</Button>
+    <form ref={formRef} onSubmit={save} class="flex min-h-full flex-col">
+      <div class="hidden items-center gap-2 px-6 pt-6 md:flex">
+        <h2 class="min-w-0 flex-1 truncate text-display">Task</h2>
+        <Button square aria-label="close" onClick={close}>×</Button>
+      </div>
+      <div class="grid min-h-[78px] grid-cols-[36px_1fr_auto] items-center gap-2 border-b-2 border-border px-4 pt-6 pb-4 md:hidden">
+        <Button square aria-label="close" onClick={close}>&lt;</Button>
+        <h2 class="text-center text-title">Task</h2>
+        {save_}
       </div>
 
+      <div class="flex flex-col gap-6 px-4 pt-4 md:px-6 md:pt-6">
       <Field label="Name">
         <TextInput value={name} onInput={e => setName(e.currentTarget.value)} maxLength={200} />
       </Field>
 
-      <div class="flex flex-col gap-1">
+      <div class="flex flex-col gap-2">
         <span class="text-label uppercase text-text-muted">Area</span>
-        <div class="flex flex-wrap gap-1">
+        <div class="grid grid-cols-2 gap-x-4">
           {state.areas.map(a => <AreaOption key={a.id} area={a} selected={a.id === areaId} onPick={() => setAreaId(a.id)} />)}
         </div>
       </div>
 
-      <div class="flex flex-col gap-1">
+      <div class="flex flex-col gap-2">
         <span class="text-label uppercase text-text-muted">When</span>
-        <Segment label="When" options={WHEN} isOn={v => v === when} onPick={setWhen} />
+        <Segment label="When" class="[&_button]:h-9" options={WHEN} isOn={v => v === when} onPick={setWhen} />
       </div>
 
       {when === "weekly" && (
-        <div class="flex flex-col gap-3">
+        <div class="flex flex-col gap-2">
+          <span class="text-label uppercase text-text-muted">Weekly schedule</span>
           {placements.map(p => (
             <div key={p.key} class="flex flex-col gap-2 border-2 border-border bg-surface p-3">
               <div class="flex gap-2">
-                <Segment label="Days" class="flex-1" options={DAYS} isOn={d => p.weekdays.includes(d)}
+                <Segment label="Days" class="flex-1 [&_button]:h-9" options={DAYS} isOn={d => p.weekdays.includes(d)}
                   onPick={d => {
                     const on = p.weekdays.includes(d);
                     if (on && p.weekdays.length === 1) return;
@@ -123,12 +131,12 @@ export function TaskForm({ state, today, day, kind, task, close }: {
                 )}
               </div>
               <div class="grid grid-cols-2 gap-2">
-                <Field label="From"><TimePicker label="From" text={p.start} onText={v => placementAt(p.key, { start: v })} /></Field>
-                <Field label="To"><TimePicker label="To" end text={p.end} onText={v => placementAt(p.key, { end: v })} /></Field>
+                <Field label="Start"><TimePicker label="Start" text={p.start} onText={v => placementAt(p.key, { start: v })} /></Field>
+                <Field label="End"><TimePicker label="End" end text={p.end} onText={v => placementAt(p.key, { end: v })} /></Field>
               </div>
               <div class="flex flex-wrap gap-x-4">
                 <Check label="Notify at start" checked={p.notify_start} onChange={v => placementAt(p.key, { notify_start: v })} />
-                <Check label="Notify at end" checked={p.notify_end} onChange={v => placementAt(p.key, { notify_end: v })} />
+                <Check label="at end" checked={p.notify_end} onChange={v => placementAt(p.key, { notify_end: v })} />
               </div>
             </div>
           ))}
@@ -159,10 +167,11 @@ export function TaskForm({ state, today, day, kind, task, close }: {
         </div>
       )}
 
-      <div class="flex items-center gap-2 pt-2">
-        <Button type="submit" variant="primary" disabled={busy}>Save</Button>
-        <span class="flex-1" />
-        {task && <Button variant="danger" onClick={remove}>Delete</Button>}
+      </div>
+
+      <div class="mt-auto flex items-center justify-center gap-2 px-4 py-6 md:justify-between md:px-6">
+        {task ? <Button class="text-danger" onClick={remove}>Delete task</Button> : <span />}
+        <span class="hidden md:block">{save_}</span>
       </div>
     </form>
   );

@@ -9,3 +9,4 @@ export const areaFill = (color: AreaColor | undefined) => (color ? `var(--task-$
 
 export const WEEKDAY_LETTERS = ["M", "T", "W", "T", "F", "S", "S"];
 export const WEEKDAY_SHORT = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+export const WEEKDAY_FULL = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];

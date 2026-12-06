@@ -10,11 +10,11 @@ export function Someday({ state, selected, tap, open }: ScreenProps) {
   return (
     <div class="pb-24 md:pb-6">
       <Header title="Someday" />
-      <div class="flex flex-col gap-4 px-4 md:px-6">
+      <div class="flex flex-col gap-8 px-4 pt-6 md:px-8">
         {groups.map(({ area, tasks }) => (
-          <section key={area.id} class="flex flex-col gap-2">
-            <GroupHeader label={area.name} count={tasks.length} />
-            <div class="grid grid-cols-2 gap-2 md:grid-cols-[repeat(auto-fill,minmax(180px,1fr))]">
+          <section key={area.id} class="flex flex-col gap-2.5">
+            <GroupHeader label={area.name} count={tasks.length} color={area.color} />
+            <div class="grid grid-cols-2 gap-4 md:grid-cols-[repeat(auto-fill,234px)]">
               {tasks.map(t => (
                 <Tile key={t.id} name={t.name} color={area.color} selected={selected === t.id} onTap={() => tap(t.id)} onOpen={() => open(t.id)} />
               ))}

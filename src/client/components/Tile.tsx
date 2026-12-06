@@ -11,7 +11,7 @@ export function Tile({ name, color, selected, onTap, onOpen }: {
       data-task
       onClick={onTap}
       onDblClick={onOpen}
-      class="min-h-20 border-2 border-border p-3 text-left text-strong break-words"
+      class="flex min-h-24 items-end border-2 border-border p-4 text-left text-title break-words"
       style={{ background: selected ? "var(--color-accent)" : areaFill(color) }}
     >
       {name}

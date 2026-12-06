@@ -6,6 +6,7 @@ import { fromMinutes, instantToWall, isClockTime, isLocalDate, todayIn, toMinute
 import type { Task, TaskKind, Weekday, WarnUnit } from "../shared/types";
 import { TASK_KINDS } from "../shared/types";
 import { openDb } from "../server/db";
+import { migrateV1 } from "../server/migrate-v1";
 import { parseEnv } from "../server/env";
 import { serve } from "../server/serve";
 import { type Ntfy, sendTest, tick } from "../server/ntfy";
@@ -29,6 +30,7 @@ const USAGE = `usage:
   sike --version
   sike serve
   sike backup <file>
+  sike migrate-v1 <from-v1.db> <to-new.db>
   sike op user list|add|edit|rm
   sike op area list|add|edit|rm
   sike op task list|add|edit|rm|reorder
@@ -166,6 +168,13 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
     const env = parseEnv(io.env);
     if (top === "serve") {
       serve(env, io.out);
+      return 0;
+    }
+    if (top === "migrate-v1") {
+      const from = cmd(args, 1);
+      const to = cmd(args, 2);
+      const n = migrateV1(from, to);
+      io.out(`migrated ${n.users} users, ${n.areas} areas, ${n.tasks} tasks, ${n.placements} placements to ${to}`);
       return 0;
     }
     if (top !== "backup" && top !== "op") throw new UsageError(USAGE);

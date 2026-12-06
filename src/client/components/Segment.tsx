@@ -13,7 +13,7 @@ export function Segment<T extends string | number>({ options, isOn, onPick, labe
           type="button"
           aria-pressed={isOn(o.value)}
           onClick={() => onPick(o.value)}
-          class={cx("h-8 min-w-0 flex-1 px-2 text-strong whitespace-nowrap", i > 0 && "border-l-2 border-border", isOn(o.value) && "bg-accent")}
+          class={cx("h-8 min-w-0 flex-1 px-2 text-strong whitespace-nowrap", i > 0 && "border-l-2 border-border", isOn(o.value) ? "bg-accent" : "text-text-muted")}
         >
           {o.label}
         </button>

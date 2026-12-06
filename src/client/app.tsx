@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { instantToWall } from "../shared/time";
-import { DEFAULT_TZ, type LocalDate, type TaskKind } from "../shared/types";
+import { type AreaColor, DEFAULT_TZ, type LocalDate, type TaskKind } from "../shared/types";
 import { Button } from "./components/Button";
 import { NavItem } from "./components/NavItem";
 import { TabItem } from "./components/TabItem";
 import { Toast } from "./components/Toast";
 import { closeForm, formatRoute, openForm, parseRoute, pickedDay, type Route, type Tab, type TabRoute, TABS, withDay } from "./lib/route";
+import { upcomingItems } from "./lib/lists";
 import { cx } from "./lib/ui";
+import { HeaderSlot } from "./screens/Header";
 import { Pending } from "./screens/Pending";
 import { Settings } from "./screens/Settings";
 import { Someday } from "./screens/Someday";
@@ -18,6 +20,7 @@ import { Who } from "./screens/Who";
 import { store, useStore } from "./store";
 
 const LABELS: Record<Tab, string> = { week: "Week", upcoming: "Upcoming", pending: "Pending", someday: "Someday" };
+const NAV_COLOR: Record<Tab, AreaColor> = { week: "sky", upcoming: "coral", pending: "mint", someday: "lavender" };
 const PRESET: Record<Tab, TaskKind> = { week: "weekly", upcoming: "date", pending: "pending", someday: "someday" };
 
 function useNow() {
@@ -128,7 +131,7 @@ export function App() {
   const closeTaskForm = () => go(closeForm(here));
 
   const screen =
-    route.screen === "settings" ? <Settings state={state} user={user} leave={() => go({ screen: "who", add: false })} /> :
+    route.screen === "settings" ? <Settings state={state} user={user} back={() => go({ screen: "week", day: null, form: null })} leave={() => go({ screen: "who", add: false })} /> :
     here.screen === "week" ? <Week {...props} day={day} nowMinutes={now.minutes} setDay={d => go(withDay(here, d, today), true)} /> :
     here.screen === "upcoming" ? <Upcoming {...props} /> :
     here.screen === "pending" ? <Pending {...props} /> :
@@ -139,14 +142,30 @@ export function App() {
       kind={PRESET[tab.screen]} task={formTask} close={closeTaskForm} />
   );
 
-  const profile = (
+  const profile = wide ? (
     <a href="/settings" onClick={e => { e.preventDefault(); go({ screen: "settings" }); }}
       aria-current={route.screen === "settings" ? "page" : undefined}
-      class={cx("flex h-11 items-center gap-2 border-2 px-2 text-strong", route.screen === "settings" ? "border-border bg-accent" : "border-transparent")}>
+      class={cx("flex h-11 items-center gap-2 border-2 px-2.5 text-body", route.screen === "settings" ? "border-border bg-accent" : "border-transparent")}>
       <span class="text-title">{user.emoji}</span>
-      {wide && <span class="truncate">{user.name}</span>}
+      <span class="min-w-0 flex-1 truncate">{user.name}</span>
+      <span class="text-label uppercase text-text-muted">Settings</span>
+    </a>
+  ) : (
+    <a href="/settings" aria-label="settings" onClick={e => { e.preventDefault(); go({ screen: "settings" }); }}
+      class="flex size-9 items-center justify-center text-title">
+      {user.emoji}
     </a>
   );
+  const counts: Record<Tab, number | undefined> = {
+    week: undefined,
+    upcoming: upcomingItems(state.tasks, today).filter(i => !i.past).length,
+    pending: state.tasks.filter(t => t.kind === "pending").length,
+    someday: state.tasks.filter(t => t.kind === "someday").length,
+  };
+  // desktop: + New task in the header; phone: the profile (the + floats).
+  const slot = wide
+    ? (tab && !undoing && !form && <Button variant="primary" onClick={newTask}>+ New task</Button>)
+    : (tab && profile);
 
   // a tap outside any task clears the selection.
   const deselect = (e: MouseEvent) => {
@@ -155,42 +174,46 @@ export function App() {
 
   if (wide) {
     return (
-      <div class="flex h-dvh">
-        <aside class="flex w-56 shrink-0 flex-col gap-1 border-r-2 border-border p-4">
-          <div class="px-3 pb-4 text-title">sike</div>
-          {TABS.map(t => <NavItem key={t} href={`/${t}`} active={route.screen === t} onGo={() => goTab(t)}>{LABELS[t]}</NavItem>)}
-          {tab && !undoing && !form && <Button variant="primary" class="mt-4" onClick={newTask}>+ New task</Button>}
-          <span class="flex-1" />
-          {profile}
-        </aside>
-        <main class="min-w-0 flex-1 overflow-y-auto" onClick={deselect}>{screen}</main>
-        {form && <section class="w-[400px] shrink-0 overflow-y-auto border-l-2 border-border bg-bg">{form}</section>}
-        <Toasts state={state} raised={false} />
-      </div>
+      <HeaderSlot.Provider value={slot || null}>
+        <div class="flex h-dvh">
+          <aside class="flex w-[232px] shrink-0 flex-col gap-1 border-r-2 border-border px-4 pt-6 pb-4" inert={!!form}>
+            <div class="mb-6 px-3 text-title">sike</div>
+            {TABS.map(t => (
+              <NavItem key={t} href={`/${t}`} active={route.screen === t} onGo={() => goTab(t)} color={NAV_COLOR[t]} count={counts[t]}>{LABELS[t]}</NavItem>
+            ))}
+            <span class="flex-1" />
+            {profile}
+          </aside>
+          <main class="min-w-0 flex-1 overflow-y-auto" onClick={deselect} inert={!!form}>{screen}</main>
+          {form && (
+            <div class="fixed inset-0 z-30 flex justify-end bg-[rgba(20,20,20,0.25)]" onClick={e => { if (e.target === e.currentTarget) closeTaskForm(); }}>
+              <section role="dialog" aria-modal="true" aria-label="task" class="flex w-[480px] max-w-full flex-col overflow-y-auto border-l-2 border-border bg-bg">{form}</section>
+            </div>
+          )}
+          <Toasts state={state} raised={false} />
+        </div>
+      </HeaderSlot.Provider>
     );
   }
 
   return (
+    <HeaderSlot.Provider value={slot || null}>
     <div class="flex h-dvh flex-col">
       <main class="relative min-h-0 flex-1 overflow-y-auto" onClick={deselect} inert={!!form}>
         {screen}
       </main>
-      <nav class="grid shrink-0 grid-cols-5 gap-1 border-t-2 border-border bg-surface p-1" inert={!!form}>
-        {TABS.map(t => <TabItem key={t} href={`/${t}`} active={route.screen === t} onGo={() => goTab(t)}>{LABELS[t]}</TabItem>)}
-        <a href="/settings" onClick={e => { e.preventDefault(); go({ screen: "settings" }); }}
-          aria-current={route.screen === "settings" ? "page" : undefined}
-          class={cx("flex h-11 items-center justify-center border-2 text-title", route.screen === "settings" ? "border-border bg-accent" : "border-transparent")}>
-          {user.emoji}
-        </a>
-      </nav>
+      {route.screen !== "settings" && <nav class="grid shrink-0 grid-cols-4 border-t-2 border-border bg-surface p-2" inert={!!form}>
+        {TABS.map(t => <TabItem key={t} href={`/${t}`} active={route.screen === t} onGo={() => goTab(t)} color={NAV_COLOR[t]}>{LABELS[t]}</TabItem>)}
+      </nav>}
       {tab && !undoing && (
         // stays mounted under the full-screen form so focus can return to it.
-        <Button variant="primary" square size={48} aria-label="new task" inert={!!form}
-          class="fixed right-4 bottom-[72px] z-20 text-title" onClick={newTask}>+</Button>
+        <Button variant="primary" square size={56} aria-label="new task" inert={!!form}
+          class="fixed right-4 bottom-[86px] z-20 text-title" onClick={newTask}>+</Button>
       )}
       {form && <section role="dialog" aria-modal="true" aria-label="task" class="fixed inset-0 z-30 overflow-y-auto bg-bg">{form}</section>}
       <Toasts state={state} raised={!form} />
     </div>
+    </HeaderSlot.Provider>
   );
 }
 
