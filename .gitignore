@@ -1,19 +1,27 @@
-# internal development docs (synced with syncthing, not published)
-/docs/
-/CLAUDE.md
+# local agent state
 /.claude/
 
 # build
 /sike
 /bin/
+dist/
+build/
+.vite/
 
-# sqlite (SIKE_DB default: sike.db, wal mode)
+# sqlite (wal mode)
 *.db
 *.db-wal
 *.db-shm
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
 
-# tailwind pipeline (m2)
+# dependencies and test caches
 node_modules/
+.cache/
+.playwright/
+playwright-report/
+test-results/
 
 # local env and editor
 .env
