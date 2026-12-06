@@ -86,7 +86,7 @@ test("a stalled request times out and is retried later", async () => {
 test("sends what fell due in the last 10 minutes, once", async () => {
   const r = await tick(db, ntfy, TZ, at("2026-12-07", 18, 5));
   expect(r.sent).toHaveLength(1);
-  expect(calls).toEqual([{ url: "https://ntfy.test/ana", body: "▶ Gym, until 19:30", auth: "Bearer secret" }]);
+  expect(calls).toEqual([{ url: "https://ntfy.test", body: JSON.stringify({ topic: "ana", title: "sike", message: "▶ Gym, until 19:30" }), auth: "Bearer secret" }]);
   await tick(db, ntfy, TZ, at("2026-12-07", 18, 6));
   expect(calls).toHaveLength(1);
   expect((await tick(db, ntfy, TZ, at("2026-12-07", 18, 11))).due).toEqual([]);
@@ -104,7 +104,7 @@ test("records a key only after a 2xx, so failures retry", async () => {
   status = 200;
   const retried = await tick(db, ntfy, TZ, at("2026-12-07", 19, 32));
   expect(retried.sent).toHaveLength(1);
-  expect(calls.map((c) => c.body)).toEqual(["■ Gym ended", "■ Gym ended"]);
+  expect(calls.map((c) => JSON.parse(c.body).message)).toEqual(["■ Gym ended", "■ Gym ended"]);
   ntfy.fetch = async () => {
     throw new Error("offline");
   };

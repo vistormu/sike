@@ -202,13 +202,13 @@ export function App() {
       <main class="relative min-h-0 flex-1 overflow-y-auto" onClick={deselect} inert={!!form}>
         {screen}
       </main>
-      {route.screen !== "settings" && <nav class="grid shrink-0 grid-cols-4 border-t-2 border-border bg-surface p-2" inert={!!form}>
+      {route.screen !== "settings" && <nav class="grid shrink-0 grid-cols-4 gap-1 border-t-2 border-border bg-surface px-4 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))]" inert={!!form}>
         {TABS.map(t => <TabItem key={t} href={`/${t}`} active={route.screen === t} onGo={() => goTab(t)} color={NAV_COLOR[t]}>{LABELS[t]}</TabItem>)}
       </nav>}
       {tab && !undoing && (
         // stays mounted under the full-screen form so focus can return to it.
         <Button variant="primary" square size={56} aria-label="new task" inert={!!form}
-          class="fixed right-4 bottom-[86px] z-20 text-title" onClick={newTask}>+</Button>
+          class="fixed right-4 bottom-[calc(86px+env(safe-area-inset-bottom))] z-20 text-title" onClick={newTask}>+</Button>
       )}
       {form && <section role="dialog" aria-modal="true" aria-label="task" class="fixed inset-0 z-30 overflow-y-auto bg-bg">{form}</section>}
       <Toasts state={state} raised={!form} />

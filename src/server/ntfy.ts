@@ -23,15 +23,15 @@ export interface TickResult {
   failed: string[];
 }
 
-async function post(ntfy: Ntfy, topic: string, message: string): Promise<boolean> {
+async function post(ntfy: Ntfy, topic: string, message: string, title = "sike"): Promise<boolean> {
   if (!ntfy.url) return false;
-  const headers: Record<string, string> = { "Content-Type": "text/plain; charset=utf-8" };
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
   if (ntfy.token) headers.Authorization = `Bearer ${ntfy.token}`;
   try {
-    const res = await ntfy.fetch(`${ntfy.url}/${topic}`, {
+    const res = await ntfy.fetch(ntfy.url, {
       method: "POST",
       headers,
-      body: message,
+      body: JSON.stringify({ topic, title, message }),
       signal: AbortSignal.timeout(ntfy.timeoutMs ?? TIMEOUT_MS),
     });
     return res.ok;

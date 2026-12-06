@@ -142,7 +142,7 @@ describe("op", () => {
     expect(await sike("op", "notify", "tick", "--at", "2026-12-02T18:03")).toStartWith("sent\t");
     expect(await sike("op", "notify", "tick", "--at", "2026-12-02T18:04")).toBe("");
     expect(await sike("op", "notify", "test")).toBe("sent");
-    expect(sent.map((s) => s.url)).toEqual(["https://ntfy.test/ana", "https://ntfy.test/ana"]);
+    expect(sent.map((s) => s.url)).toEqual(["https://ntfy.test", "https://ntfy.test"]);
   });
 });
 

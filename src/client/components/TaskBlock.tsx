@@ -18,10 +18,10 @@ export function TaskBlock({ name, color, start, end, top, height, column, column
       onDblClick={onOpen}
       class="absolute flex flex-col overflow-hidden border-2 border-border px-1.5 py-1 text-left"
       style={{
-        top: `${top}px`,
-        height: `${height}px`,
-        left: `calc(${(column / columns) * 100}% + 2px)`,
-        width: `calc(${100 / columns}% - 4px)`,
+        top: `${top + 3}px`,
+        height: `${Math.max(24, height - 6)}px`,
+        left: `calc(${(column / columns) * 100}% + 3px)`,
+        width: `calc(${100 / columns}% - 6px)`,
         background: selected ? "var(--color-accent)" : areaFill(color),
         zIndex: selected ? 2 : 1,
       }}

@@ -98,7 +98,8 @@ describe("POST /api/notify/test", () => {
     const u = svc.addUser(db, { name: "Ana", ntfy_topic: "ana" });
     const res = await post("/api/notify/test", { user_id: u.id });
     expect(res.status).toBe(200);
-    expect(calls[0]?.url).toBe("https://ntfy.test/ana");
+    expect(calls[0]?.url).toBe("https://ntfy.test");
+    expect(JSON.parse(String(calls[0]?.init.body))).toEqual({ topic: "ana", title: "sike", message: "sike test for Ana" });
     expect((calls[0]?.init.headers as Record<string, string>).Authorization).toBe("Bearer tok");
   });
 
