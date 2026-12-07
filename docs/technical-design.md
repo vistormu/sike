@@ -31,7 +31,7 @@ sike follows `/Users/vistor/piwa/hall/laws/webapps/` for an offline-first planne
 ## notifications
 
 - server env vars: `SIKE_DB` (default `sike.sqlite`), `PORT` (default `8090`), `HOST` (default `0.0.0.0`), `SIKE_STATIC_DIR` (default `./dist`), `SIKE_TZ` (default `Europe/Madrid`), `SIKE_NTFY_URL`, and `SIKE_NTFY_TOKEN`.
-- a minute ticker in `sike serve` asks the time core for occurrences in the last 10 minutes, skips entries already in server-only `notifications_sent`, posts to ntfy with bearer `SIKE_NTFY_TOKEN`, and records each key only after a 2xx response. untimed items notify at 09:00. rows older than a day are pruned.
+- a minute ticker in `sike serve` asks the time core for occurrences in the last 10 minutes, skips entries already in server-only `notifications_sent`, posts to ntfy with bearer `SIKE_NTFY_TOKEN`, and records each key only after a 2xx response. reminders live on `tasks` as `reminders` (JSON array of `{amount, unit, enabled}`, where `amount = 0` fires at start and `enabled = false` mutes the reminder) for both `weekly` and `date` tasks (placements hold weekdays and start/end times only; untimed dated tasks have no times and anchor at 09:00). rows older than a day are pruned.
 - `POST /api/notify/test` sends one test notification to the user's configured ntfy topic.
 - `notifications_sent` is server-only and never synced to clients.
 

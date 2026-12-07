@@ -35,8 +35,11 @@ beforeEach(() => {
   const bo = svc.addUser(db, { name: "Bo" }); // no topic: never notified
   for (const u of [ana, bo]) {
     const body = svc.findArea(db, u.id, "Body");
-    svc.addTask(db, { user_id: u.id, area_id: body.id, name: "Gym", kind: "weekly" }, [
-      { weekdays: [1, 2, 3, 4, 5, 6, 7], start_time: "18:00", end_time: "19:30", notify_start: true, notify_end: true },
+    svc.addTask(db, { user_id: u.id, area_id: body.id, name: "Gym", kind: "weekly", reminders: [
+      { amount: 0, unit: "minutes", enabled: true },
+      { amount: 30, unit: "minutes", enabled: true },
+    ] }, [
+      { weekdays: [1, 2, 3, 4, 5, 6, 7], start_time: "18:00", end_time: "19:30" },
     ]);
   }
 });
@@ -99,12 +102,12 @@ test("ignores things older than the window", async () => {
 
 test("records a key only after a 2xx, so failures retry", async () => {
   status = 500;
-  const failed = await tick(db, ntfy, TZ, at("2026-12-07", 19, 30));
+  const failed = await tick(db, ntfy, TZ, at("2026-12-07", 17, 30));
   expect(failed.failed).toHaveLength(1);
   status = 200;
-  const retried = await tick(db, ntfy, TZ, at("2026-12-07", 19, 32));
+  const retried = await tick(db, ntfy, TZ, at("2026-12-07", 17, 32));
   expect(retried.sent).toHaveLength(1);
-  expect(calls.map((c) => JSON.parse(c.body).message)).toEqual(["■ Gym ended", "■ Gym ended"]);
+  expect(calls.map((c) => JSON.parse(c.body).message)).toEqual(["▶ Gym starts in 30 minutes", "▶ Gym starts in 30 minutes"]);
   ntfy.fetch = async () => {
     throw new Error("offline");
   };
@@ -125,4 +128,21 @@ test("prunes sent keys older than a day", async () => {
   expect(old()).toBe(1);
   await tick(db, ntfy, TZ, first + KEEP_MS + 60_000);
   expect(old()).toBe(0);
+});
+
+test("untimed deadline fires its enabled leads around the local 09:00 anchor", async () => {
+  const ana = svc.findUser(db, "Ana");
+  const area = svc.findArea(db, ana.id, "Body");
+  svc.addTask(db, {
+    user_id: ana.id, area_id: area.id, name: "Taxes", kind: "date", end_date: "2026-12-10",
+    reminders: [
+      { amount: 1, unit: "days", enabled: true },
+      { amount: 1, unit: "hours", enabled: false },
+      { amount: 0, unit: "minutes", enabled: true },
+    ],
+  });
+  expect((await tick(db, ntfy, TZ, at("2026-12-09", 9))).sent).toHaveLength(1);
+  expect((await tick(db, ntfy, TZ, at("2026-12-10", 8))).due).toEqual([]);
+  expect((await tick(db, ntfy, TZ, at("2026-12-10", 9))).sent).toHaveLength(1);
+  expect((await tick(db, ntfy, TZ, at("2026-12-10", 9, 1))).sent).toEqual([]);
 });

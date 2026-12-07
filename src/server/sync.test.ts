@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import fc from "fast-check";
 import { emptyStore, liveRows, mergeChanges, newUserOps, type SyncOp, type SyncStore } from "../shared/sync";
-import { AREA_COLORS, TABLES } from "../shared/types";
+import { AREA_COLORS, type Reminder, TABLES } from "../shared/types";
 import { currentRev, getRow, liveChanges, openDb } from "./db";
 import * as svc from "./services";
 import { applyOps, parseSyncRequest, sync } from "./sync";
@@ -51,7 +51,7 @@ describe("sync", () => {
     expect(res.rejected).toEqual([]);
     expect(res.rev).toBe(4);
     expect(res.changes.users.map((u) => [u.id, u.rev, u.deleted, u.emoji])).toEqual([["u1", 1, false, "🙂"]]);
-    expect(res.changes.placements[0]).toMatchObject({ id: "p1", weekdays: [1, 3], notify_start: false, rev: 4 });
+    expect(res.changes.placements[0]).toMatchObject({ id: "p1", weekdays: [1, 3], rev: 4 });
     expect(sync(db, { since: 4, ops: [] })).toEqual({
       rev: 4,
       changes: { users: [], areas: [], tasks: [], placements: [] },
@@ -61,8 +61,19 @@ describe("sync", () => {
 
   test("put merges fields and leaves the rest alone", () => {
     seed();
-    const res = sync(db, { since: 4, ops: [put("placements", "p1", { notify_end: true })] });
-    expect(res.changes.placements[0]).toMatchObject({ start_time: "18:00", notify_end: true, rev: 5 });
+    const res = sync(db, { since: 4, ops: [put("placements", "p1", { end_time: "21:00" })] });
+    expect(res.changes.placements[0]).toMatchObject({ start_time: "18:00", end_time: "21:00", rev: 5 });
+  });
+
+  test("reminder patches replace the array atomically and replay without bumping rev", () => {
+    seed();
+    const reminders: Reminder[] = [{ amount: 2, unit: "days", enabled: false }, { amount: 0, unit: "hours", enabled: true }];
+    const op = put("tasks", "t1", { reminders });
+    expect(sync(db, { since: 4, ops: [op] }).changes.tasks[0]?.reminders).toEqual(reminders);
+    expect(sync(db, { since: 5, ops: [op] }).rev).toBe(5);
+    const invalid = sync(db, { since: 5, ops: [put("tasks", "t1", { reminders: [null] })] });
+    expect(invalid.rejected).toHaveLength(1);
+    expect(invalid.changes.tasks[0]?.reminders).toEqual(reminders);
   });
 
   test("deleting a task tombstones its placements; deleting again or a missing row succeeds", () => {
@@ -251,7 +262,7 @@ describe("services", () => {
     const u = svc.addUser(db, { name: "Ana" });
     const area = svc.findArea(db, u.id, "Body");
     const rev = currentRev(db);
-    const bad = { weekdays: [1] as [1], start_time: "19:00", end_time: "18:00", notify_start: false, notify_end: false };
+    const bad = { weekdays: [1] as [1], start_time: "19:00", end_time: "18:00" };
     expect(() => svc.addTask(db, { user_id: u.id, area_id: area.id, name: "Gym", kind: "weekly" }, [bad])).toThrow("midnight");
     expect(svc.listTasks(db, u.id)).toEqual([]);
     expect(currentRev(db)).toBe(rev);
@@ -268,16 +279,21 @@ const opArb: fc.Arbitrary<SyncOp> = fc.oneof(
     .record({ id: fc.constantFrom(...ids.tasks), area_id: fc.constantFrom(...ids.areas), name: fc.constantFrom("x", "y"), kind: fc.constantFrom("weekly", "pending", "someday", "date") })
     .map(({ id, ...f }) => put("tasks", id, { user_id: "u1", ...f, ...(f.kind === "date" ? { end_date: "2026-12-10" } : { end_date: null }) })),
   fc
-    .record({ id: fc.constantFrom(...ids.placements), task_id: fc.constantFrom(...ids.tasks), day: fc.integer({ min: 1, max: 7 }), notify_start: fc.boolean() })
+    .record({ id: fc.constantFrom(...ids.placements), task_id: fc.constantFrom(...ids.tasks), day: fc.integer({ min: 1, max: 7 }) })
     .map(({ id, day, ...f }) => put("placements", id, { ...f, weekdays: [day], start_time: "08:00", end_time: "09:00" })),
   fc.constantFrom(...(["areas", "tasks", "placements"] as const).flatMap((t) => ids[t].map((id) => del(t, id)))),
 );
 
 // a weekly task together with a placement, so weekly tasks also land
+const reminderArb = fc.record({
+  amount: fc.integer({ min: 0, max: 3 }),
+  unit: fc.constantFrom("minutes", "hours", "days", "weeks"),
+  enabled: fc.boolean(),
+});
 const pairArb: fc.Arbitrary<SyncOp[]> = fc
-  .record({ task: fc.constantFrom(...ids.tasks), area_id: fc.constantFrom(...ids.areas), placement: fc.constantFrom(...ids.placements), day: fc.integer({ min: 1, max: 7 }) })
-  .map(({ task, area_id, placement, day }) => [
-    put("tasks", task, { user_id: "u1", area_id, name: "w", kind: "weekly", end_date: null }),
+  .record({ task: fc.constantFrom(...ids.tasks), area_id: fc.constantFrom(...ids.areas), placement: fc.constantFrom(...ids.placements), reminders: fc.array(reminderArb, { maxLength: 3 }), day: fc.integer({ min: 1, max: 7 }) })
+  .map(({ task, area_id, placement, reminders, day }) => [
+    put("tasks", task, { user_id: "u1", area_id, name: "w", kind: "weekly", reminders, end_date: null }),
     put("placements", placement, { task_id: task, weekdays: [day], start_time: "10:00", end_time: "11:00" }),
   ]);
 const batchArb = (maxLength: number) => fc.array(fc.oneof(opArb.map((o) => [o]), pairArb), { maxLength }).map((xs) => xs.flat());

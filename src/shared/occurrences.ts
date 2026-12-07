@@ -12,7 +12,7 @@ import {
   weekDates,
 } from "./time";
 import type { ClockTime, LocalDate, Placement, Task, User, WarnUnit } from "./types";
-import { datedShape, warnMinutes } from "./validate";
+import { datedShape, MAX_WARN_MINUTES, warnMinutes } from "./validate";
 
 export interface Plan {
   tasks: readonly Task[];
@@ -156,66 +156,57 @@ function plural(n: number, unit: WarnUnit): string {
   return n === 1 ? `${n} ${unit.slice(0, -1)}` : `${n} ${unit}`;
 }
 
-// notifications due in [from, to] (instants in ms): weekly starts and ends
-// with their toggles on, dated starts and deadlines (09:00 when untimed), and
-// deadline warnings at each task's lead time.
-export function dueNotifications(
-  plan: Plan & { users: readonly User[] },
-  from: number,
-  to: number,
-  tz: string,
-): Due[] {
-  const out: Due[] = [];
+// Days and weeks keep local wall time across DST; minutes and hours use elapsed time.
+export function dueNotifications(plan: Plan & { users: readonly User[] }, from: number, to: number, tz: string): Due[] {
+  const out = new Map<string, Due>();
   const users = new Set(plan.users.map((u) => u.id));
   const tasks = new Map(plan.tasks.filter((t) => users.has(t.user_id)).map((t) => [t.id, t]));
-  const push = (key: string, task: Task, at: number, message: string) => {
-    if (at >= from && at <= to) out.push({ key: `${key}:${at}`, user_id: task.user_id, task_id: task.id, at, message });
-  };
-  const first = addDays(instantToWall(from, tz).date, -1);
-  const last = addDays(instantToWall(to, tz).date, 1);
-  const live: Plan = { tasks: [...tasks.values()], placements: plan.placements };
-  for (const o of expandOccurrences(live, first, last)) {
-    const task = tasks.get(o.task_id);
-    if (!task || o.shape !== "weekly") continue;
-    const p = plan.placements.find((x) => x.id === o.placement_id);
-    if (!p) continue;
-    if (p.notify_start) {
-      push(`ws:${p.id}`, task, wallToInstant(o.date, toMinutes(p.start_time), tz), `▶ ${task.name}, until ${p.end_time}`);
-    }
-    if (p.notify_end) push(`we:${p.id}`, task, wallToInstant(o.date, toMinutes(p.end_time), tz), `■ ${task.name} ended`);
-  }
-  for (const task of tasks.values()) {
-    // a broken stored task must not stop other reminders
-    try {
-      datedDue(task, tz, push);
-    } catch {}
-  }
-  // stable: a placement's start stays before its end even at the same instant
-  return out.sort((a, b) => a.at - b.at);
-}
 
-function datedDue(task: Task, tz: string, push: (key: string, task: Task, at: number, message: string) => void) {
-  const s = datedShape(task);
-  if (!s) return;
-  const date = s.shape === "stretch" ? s.from : s.date;
-  const time = (s.shape === "deadline" ? s.time : s.shape === "event" ? s.start : null) ?? UNTIMED_NOTIFY;
-  const anchor = wallToInstant(date, toMinutes(time), tz);
-  if (task.notify) {
-    const message =
-      s.shape === "deadline"
-        ? `⚑ ${task.name} due ${s.time ?? "today"}`
-        : s.shape === "event"
-          ? `▶ ${task.name}${s.end ? `, until ${s.end}` : ""}`
-          : `▶ ${task.name}, until ${formatDate(s.to)}`;
-    push(`ds:${task.id}`, task, anchor, message);
+  function schedule(task: Task, date: string, time: string, reminder: Task["reminders"][number], prefix: string, message: string) {
+    const lead = warnMinutes(reminder.amount, reminder.unit);
+    if (!Number.isSafeInteger(lead) || lead < 0 || lead > MAX_WARN_MINUTES) return;
+    const calendar = reminder.unit === "days" || reminder.unit === "weeks";
+    const at = calendar
+      ? wallToInstant(addDays(date, -lead / 1440), toMinutes(time), tz)
+      : wallToInstant(date, toMinutes(time), tz) - lead * 60_000;
+    if (at < from || at > to) return;
+    const key = `${prefix}:${at}`;
+    out.set(key, { key, user_id: task.user_id, task_id: task.id, at, message });
   }
-  if (task.warn_amount !== null && task.warn_unit !== null) {
-    const lead = warnMinutes(task.warn_amount, task.warn_unit);
-    const at =
-      task.warn_unit === "days" || task.warn_unit === "weeks"
-        ? wallToInstant(addDays(date, -lead / 1440), toMinutes(time), tz)
-        : anchor - lead * 60_000;
-    if (!Number.isFinite(at)) throw new Error(`task ${task.id}: unrepresentable warning`);
-    push(`dw:${task.id}`, task, at, `⚑ ${task.name} due in ${plural(task.warn_amount, task.warn_unit)}`);
+
+  for (const p of plan.placements) {
+    const task = tasks.get(p.task_id);
+    if (task?.kind !== "weekly") continue;
+    for (const r of task.reminders) {
+      if (!r.enabled) continue;
+      const lead = warnMinutes(r.amount, r.unit);
+      if (!Number.isSafeInteger(lead) || lead < 0 || lead > MAX_WARN_MINUTES) continue;
+      const first = instantToWall(from + lead * 60_000, tz).date;
+      const last = instantToWall(to + lead * 60_000, tz).date;
+      // Include adjacent dates for calendar offsets across a clock transition.
+      for (const date of dateRange(addDays(first, -1), addDays(last, 1))) {
+        if (!p.weekdays.includes(isoWeekday(date))) continue;
+        const key = lead === 0 ? `ws:${p.id}` : `ww:${p.id}:${date}`;
+        const message = lead === 0 ? `▶ ${task.name}, until ${p.end_time}` : `▶ ${task.name} starts in ${plural(r.amount, r.unit)}`;
+        schedule(task, date, p.start_time, r, key, message);
+      }
+    }
   }
+
+  for (const task of tasks.values()) {
+    const shape = datedShape(task);
+    if (!shape) continue;
+    const date = shape.shape === "stretch" ? shape.from : shape.date;
+    const time = (shape.shape === "event" ? shape.start : shape.shape === "deadline" ? shape.time : null) ?? UNTIMED_NOTIFY;
+    for (const r of task.reminders) {
+      if (!r.enabled) continue;
+      let message: string;
+      if (r.amount > 0) message = `⚑ ${task.name} due in ${plural(r.amount, r.unit)}`;
+      else if (shape.shape === "deadline") message = `⚑ ${task.name} due ${shape.time ?? "today"}`;
+      else if (shape.shape === "stretch") message = `▶ ${task.name}, until ${formatDate(shape.to)}`;
+      else message = `▶ ${task.name}${shape.end ? `, until ${shape.end}` : ""}`;
+      schedule(task, date, time, r, `${r.amount === 0 ? "ds" : "dw"}:${task.id}`, message);
+    }
+  }
+  return [...out.values()].sort((a, b) => a.at - b.at);
 }

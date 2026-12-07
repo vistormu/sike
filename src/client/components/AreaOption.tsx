@@ -5,7 +5,7 @@ import { areaFill } from "../lib/ui";
 // picked) and the name.
 export function AreaOption({ area, selected, onPick }: { area: Area; selected: boolean; onPick: () => void }) {
   return (
-    <button type="button" aria-pressed={selected} onClick={onPick} class="flex h-10 items-center gap-2 text-left text-body">
+    <button type="button" aria-pressed={selected} onClick={onPick} class="flex h-9 items-center gap-2 text-left text-body">
       <span class="flex size-7 shrink-0 items-center justify-center border-2 border-border text-strong" style={{ background: areaFill(area.color) }}>
         {selected ? "✓" : ""}
       </span>

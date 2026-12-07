@@ -1,6 +1,6 @@
 # status
 
-phase: m4 complete (`bun run check` + 62/62 Chromium Playwright E2E passing, reviewed + correction round applied, not yet committed); next is owner commit, push, and `just release vX.Y.Z` (plus homelab `compose.yml` update on deploy).
+phase: v0.2.3 implemented, cross-vendor reviewed, and verified (`bun run check` 154/154 + Chromium E2E 76/76 + Playwright vs Figma PNGs); ready for owner commit, push, and `just release v0.2.3`.
 
 ## done
 
@@ -8,10 +8,17 @@ phase: m4 complete (`bun run check` + 62/62 Chromium Playwright E2E passing, rev
 - migrated `AGENTS.md`, `CLAUDE.md`, `docs/spec.md`, `docs/technical-design.md`, `docs/design/figma.md`, `docs/decisions/0001..0008`, `docs/issues/0001..0008`, and `docs/runbooks/` to `~/piwa/hall` laws.
 - updated figma (expanded fixed area palette to 12 colors, dropped Mood face and mood rows, moved Task block hour range inline with 28px min height, added area delete and `+ Add area` in Settings).
 - owner approved updated figma frames (`Foundations`, `Components`, `Week`, `Settings`), `docs/spec.md`, and `docs/technical-design.md`, and confirmed removing go v1 files in place during m1.
-- m1: removed go v1 files in place and scaffolded bun + hono + `bun:sqlite` + vite + preact + tailwind v4 + `bun run check` / `just check` gate (`writer-hard-codex`, reviewed `PASS` by `reviewer-claude`).
-- m2: implemented shared domain layer (`src/shared/`: uncapped areas with 12 palette colors, symmetric start/end deadlines, no mood, DST-safe time core, overlap layout, `newUserOps` + `mergeChanges`/`applyLocal`), sqlite WAL store (`openDb()` with `foreign_keys` and `busy_timeout`, validated env parser), `POST /api/sync` (single `IMMEDIATE` transaction, per-op savepoints, batch weekly-placement invariant, tombstones, reset), SPA fallback + canonical static containment, ntfy minute ticker (`notifications_claimed` + `notifications_sent`, 10s timeout) + `POST /api/notify/test`, `sike` CLI (`serve`, `op ...`, `backup`, build-injected `--version`), split server/client tsconfigs, `bunfig.toml`, and pinned bun `1.4.5` (`writer-hard-claude`, reviewed by `reviewer-codex`, correction round applied; closed `0001`, `0005`, `0006`).
-- m3: offline-first client (`src/client/`): indexeddb store + outbox + sync loop + service worker, and the preact ui (17 components in `components/`, screens in `screens/`, pure helpers in `lib/`). routes live in the url (`/week?day=`, `/<tab>/new`, `/<tab>/task/<id>`, `/settings`, `/who`). custom date and time pickers parse `18:30`, `1830`, `15/10`, `Oct 15`. week blocks are 28px minimum with hours under the title on desktop (>= 46px) and inline on phone. pending drags with mouse (4px) or touch (300ms hold), drops only inside its own card, and moves with Alt+ArrowUp/Down. review correction round applied. closed `0002`, `0003`, `0004`, `0007`, `0008`.
-- m4: playwright e2e suite (`playwright.config.ts`, `e2e/` with 8 specs, ephemeral port + temp db per test, `sike op` verification, offline mode, desktop + phone screenshot capture) and figma visual verification + ui fidelity fixes across `src/client/`; bun multi-stage `Dockerfile` (`oven/bun:1.4.5`, non-root `bun` uid `1000`, `/sike` symlink, `/healthz` healthcheck), `.dockerignore`, `.github/workflows/image.yml`, `justfile` (`e2e` + docker/podman auto-detect in `image`), `sike migrate-v1 <from> <to>` + unit tests, and updated `docs/runbooks/deploy.md` & `restore.md` (`writer-standard`, reviewed by `reviewer-codex`, correction round applied).
+- m1–m4 shipped and released (`v0.2.2` running on homelab; iOS input zoom + ntfy json + week block gaps + safe-area fixes committed through `4c2956b`).
+- v0.2.3 contract & Figma approved (`docs/spec.md`, `docs/technical-design.md`, `docs/design/figma.md`, Figma file `2rJwAN4YgzPUdVfhfeLhN1`, reference PNGs cached in `.cache/figma/v0.2.3/`):
+  - **Model & notifications**: replace task `notify`/`warn_amount`/`warn_unit`, placement `notify_start`/`notify_end`, and date `all_day` with task-level `reminders: Array<{amount: number, unit: WarnUnit, enabled: boolean}>` for both `weekly` and `date` (`amount = 0` fires at start, `amount > 0` fires at that lead time before start, `enabled = false` mutes without deleting; blank times on `date` = untimed/all-day, 09:00 anchor).
+  - **Task form UI**: 36px date/time/reminder inputs; bare `Every week` schedule (no white box) with weekday segments + inline `[start] – [end]` + 36×36 `+` icon button; single-line `On a date` `[start date] [time] – [end date] [time]` with no `All day` checkbox; unified `NOTIFY` section with 0..n 36px rows (`[amount] [min|h|d|w] [mute] [×]`) + 36×36 `+` icon button (no checkbox).
+  - **Pickers**: restore v1 6-column `Time picker` (`Hour` 00–23, `Minute` 00–55 in 5-min steps, 36×36 square cells with 4px gap, typing still works); End `Date picker` and End `Time picker` highlight selected Start date/time with cream fill (`--color-bg`) + 2px dashed ink border.
+  - **Pending highlight**: selected card row plate overlaps the 1px `border-divider` so top and bottom strokes stay a crisp 2px with no 1px offset.
+  - **Approved Figma nodes**: `75:223` (Time picker), `75:109` (Date picker), `91:2148` / `91:2078` (Task Every week Desktop/Phone), `36:893` / `36:1012` (Task On a date Desktop/Phone).
+
+- v0.2.3 implementation complete (uncommitted, ready for release):
+  - **Batch 1** (`writer-hard-codex` + `reviewer-claude`, 0 blocking): unified `reminders` model across `src/shared/`, `src/server/` (including idempotent live-DB migration from v0.2.2 with legacy `all_day` single-date preservation and strict reminder validation on read), `src/server/migrate-v1.ts`, `ntfy`, and `src/cli/index.ts`.
+  - **Batch 2 + correction round** (`writer-standard` + `reviewer-codex`, all 12 findings resolved): updated `TaskForm`, 6-column `TimePicker` (264×312) and `DatePicker` (280×316) with dashed start reference + viewport clamping, `Pending` selected row 2px border fix (including first row under card header), legacy v0.2.2 IndexedDB/outbox migration, E2E coverage (`e2e/reminders.spec.ts`, `e2e/screenshots.spec.ts`), and desktop/mobile Playwright visual verification against `.cache/figma/v0.2.3/*.png`.
 
 ## open issues
 
@@ -20,9 +27,10 @@ phase: m4 complete (`bun run check` + 62/62 Chromium Playwright E2E passing, rev
 ## open notes
 
 - settings follow the data model (name, emoji, ntfy topic). the m3 brief asked for a per-person timezone, which the model does not have (one `SIKE_TZ`); settle before adding one.
+- sqlite schema migration: existing homelab DBs have `tasks(notify, warn_amount, warn_unit, all_day)` and `placements(notify_start, notify_end)`. ensure `openDb()` cleanly migrates existing DBs (add `reminders TEXT NOT NULL DEFAULT '[]'` on `tasks`, backfill existing `notify`/`warn_*`/`notify_start` into `reminders` where applicable, and keep sync/CLI clean).
 
 ## next
 
-1. commit m4 changes, push `main`, and tag the release with `just release vX.Y.Z`.
-2. on first v2 homelab deploy: follow `docs/runbooks/deploy.md` (run `sike migrate-v1` on the pre-upgrade backup, `chown -R 1000:1000 /opt/homelab/sike/data`, and drop the `/sike health` compose override in favor of `/healthz`).
-3. run Firefox Playwright E2E on a Linux/CI host (Playwright Firefox 1572 fails to launch on this macOS host with `Could not find profile folder`).
+1. Owner review of the uncommitted diff (and optional check of `.cache/playwright/v0.2.3/*.png` vs `.cache/figma/v0.2.3/*.png`; note: `Area` grid in `TaskForm` uses 3 columns on desktop / 4 on phone per the dated Figma frames).
+2. Before deploying `v0.2.3` to the homelab, run `sike backup <file>` — `openDb()` drops the old `notify`/`warn_*`/`all_day`/`notify_*` columns in place during live migration.
+3. Commit, push, and run `just release v0.2.3`. (Note: Firefox failed to launch on this host during E2E; Chromium desktop + phone passed 76/76.)

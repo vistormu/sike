@@ -7,10 +7,10 @@ import { blockBox, gridHeight, hourMarks, hoursPlacement, layoutBlocks, maxColum
 const weekly = (id: string): Task => ({
   id, user_id: "u", area_id: "a", name: id, position: 0, kind: "weekly",
   start_date: null, start_time: null, end_date: null, end_time: null,
-  all_day: false, notify: false, warn_amount: null, warn_unit: null,
+  reminders: [],
 });
 const place = (task_id: string, start_time: string, end_time: string): Placement => ({
-  id: `${task_id}-p`, task_id, weekdays: [1], start_time, end_time, notify_start: false, notify_end: false,
+  id: `${task_id}-p`, task_id, weekdays: [1], start_time, end_time,
 });
 
 test("0004: a short task keeps a readable 28px block", () => {

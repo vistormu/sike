@@ -3,6 +3,38 @@ import { emptyState, IndexedStorage, type Storage } from "./db";
 
 type Request = (url: string, init: RequestInit) => Promise<Response>;
 
+const LEGACY_TASK = ["all_day", "notify", "warn_amount", "warn_unit"];
+const LEGACY_PLACEMENT = ["notify_start", "notify_end"];
+
+// ops queued offline by v0.2.2 carry fields the server now rejects. convert them
+// before upload: notify and warn become reminders, an all-day task keeps both
+// dates, and the removed placement fields are dropped.
+export function migrateLegacyOp(op: SyncOp): SyncOp {
+  if (op.op !== "put") return op;
+  const fields: Record<string, unknown> = { ...op.fields };
+  const legacy = op.table === "tasks" ? LEGACY_TASK : op.table === "placements" ? LEGACY_PLACEMENT : [];
+  if (!legacy.some(key => key in fields)) return op;
+  if (op.table === "tasks") {
+    if (!("reminders" in fields)) {
+      const reminders: unknown[] = [];
+      if (fields.notify === true) reminders.push({ amount: 0, unit: "minutes", enabled: true });
+      const warn = fields.warn_amount;
+      if (typeof warn === "number" && warn > 0 && typeof fields.warn_unit === "string") {
+        reminders.push({ amount: warn, unit: fields.warn_unit, enabled: true });
+      }
+      fields.reminders = reminders;
+    }
+    if (fields.all_day === true) {
+      const date = fields.start_date ?? fields.end_date;
+      if (date) { fields.start_date = date; fields.end_date = date; }
+      fields.start_time = null;
+      fields.end_time = null;
+    }
+  }
+  for (const key of legacy) delete fields[key];
+  return { ...op, fields } as SyncOp;
+}
+
 export class SyncEngine {
   state = emptyState();
   status: "idle" | "syncing" | "offline" = "idle";
@@ -118,7 +150,7 @@ export class SyncEngine {
 
   private async exchange() {
     const { cursor, outbox } = await this.storage.read();
-    const res = await this.post("/api/sync", { since: cursor, ops: outbox.map(entry => entry.op) });
+    const res = await this.post("/api/sync", { since: cursor, ops: outbox.map(entry => migrateLegacyOp(entry.op)) });
     const data: SyncResponse = await res.json();
     if (!Number.isSafeInteger(data.rev) || data.rev < 0) throw new Error("invalid sync revision");
     const sent = new Set(outbox.map(entry => entry.key));

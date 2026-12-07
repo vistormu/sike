@@ -59,12 +59,13 @@ export function migrateV1(fromPath: string, toPath: string): { users: number; ar
         }
 
         const insTask = dst.query(
-          `INSERT INTO tasks (id, user_id, area_id, name, position, kind, start_date, start_time, end_date, end_time, all_day, notify, warn_amount, warn_unit, rev, deleted)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, 1, 0)`,
+          `INSERT INTO tasks (id, user_id, area_id, name, position, kind, start_date, start_time, end_date, end_time, reminders, rev, deleted)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 0)`,
         );
         const tasks = src
           .query<Row, []>(
-            `SELECT t.*, d.start_date, d.start_time, d.end_date, d.end_time, d.notify AS d_notify, d.task_id AS has_dates
+            `SELECT t.*, d.start_date, d.start_time, d.end_date, d.end_time, d.notify AS d_notify, d.task_id AS has_dates,
+             EXISTS (SELECT 1 FROM placements p WHERE p.task_id = t.id AND p.notify_start = 1) AS weekly_start
              FROM tasks t LEFT JOIN task_dates d ON d.task_id = t.id
              ${hasDeleted ? "WHERE t.deleted = 0" : ""} ORDER BY t.user_id, t."when", t.position, t.id`,
           )
@@ -82,20 +83,20 @@ export function migrateV1(fromPath: string, toPath: string): { users: number; ar
             id, uid, aid, t.name as string, t.position as number, t.when as string,
             dated ? (t.start_date as string | null) : null, hhmm(st),
             dated ? (t.end_date as string | null) : null, hhmm(et),
-            dated && st === null && et === null ? 1 : 0,
-            dated ? (t.d_notify as number) : 0,
+            JSON.stringify((dated && t.d_notify) || (t.when === "weekly" && t.weekly_start)
+              ? [{ amount: 0, unit: "minutes", enabled: true }] : []),
           );
           counts.tasks++;
         }
 
         const insPlace = dst.query(
-          `INSERT INTO placements (id, task_id, weekdays, start_time, end_time, notify_start, notify_end, rev, deleted)
-           VALUES (?, ?, ?, ?, ?, ?, ?, 1, 0)`,
+          `INSERT INTO placements (id, task_id, weekdays, start_time, end_time, rev, deleted)
+           VALUES (?, ?, ?, ?, ?, 1, 0)`,
         );
         for (const p of src.query<Row, []>(`SELECT * FROM placements ORDER BY task_id, start, id`).all()) {
           const tid = taskIds.get(p.task_id as number);
           if (!tid) continue;
-          insPlace.run(crypto.randomUUID(), tid, JSON.stringify(daysFromMask(p.days as number)), fromMinutes(p.start as number), fromMinutes(p.end as number), p.notify_start as number, p.notify_end as number);
+          insPlace.run(crypto.randomUUID(), tid, JSON.stringify(daysFromMask(p.days as number)), fromMinutes(p.start as number), fromMinutes(p.end as number));
           counts.placements++;
         }
         dst.query("UPDATE meta SET value = 1 WHERE key = 'rev'").run();

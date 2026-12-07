@@ -60,3 +60,8 @@ test("the month grid starts on monday and spans six weeks", () => {
   expect(shiftMonth("2026-12-01", 1)).toBe("2027-01-01");
   expect(shiftMonth("2026-01-01", -1)).toBe("2025-12-01");
 });
+
+test("showDate drops the weekday when compact", () => {
+  expect(showDate("2026-12-10", "2026-12-07", true)).toBe("Dec 10");
+  expect(showDate("2027-12-10", "2026-12-07", true)).toBe("Dec 10, 2027");
+});

@@ -21,12 +21,9 @@ const DEFAULTS: { [K in Table]: Partial<Records[K]> } = {
     start_time: null,
     end_date: null,
     end_time: null,
-    all_day: false,
-    notify: false,
-    warn_amount: null,
-    warn_unit: null,
+    reminders: [],
   },
-  placements: { notify_start: false, notify_end: false },
+  placements: {},
 };
 
 const IMMUTABLE: { [K in Table]: readonly string[] } = {

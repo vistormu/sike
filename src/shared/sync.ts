@@ -71,7 +71,8 @@ export function applyLocal(store: SyncStore, ops: readonly SyncOp[]): SyncStore 
     if (op.op === "del") {
       if (old) map.set(op.id, { ...old, deleted: true });
     } else {
-      map.set(op.id, { ...(old ?? { rev: 0 }), ...op.fields, id: op.id, deleted: false } as Row<Records[Table]>);
+      const initial = op.table === "tasks" ? { rev: 0, reminders: [] } : { rev: 0 };
+      map.set(op.id, { ...(old ?? initial), ...op.fields, id: op.id, deleted: false } as Row<Records[Table]>);
     }
   }
   return next;

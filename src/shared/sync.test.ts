@@ -32,3 +32,14 @@ test("pending local edits replay over the merged rows", () => {
   const merged = mergeChanges(emptyStore(), res({ rev: 4, changes: { ...emptyChanges(), users: [row] } }), pending);
   expect(merged.users.get("u")).toMatchObject({ name: "Ana M", rev: 4 });
 });
+
+test("offline task creation defaults reminders and pending edits replace the array", () => {
+  const local = applyLocal(emptyStore(), [{ op: "put", table: "tasks", id: "t", fields: { kind: "weekly" } }]);
+  expect(local.tasks.get("t")?.reminders).toEqual([]);
+  const reminders = [{ amount: 0, unit: "minutes", enabled: false }] as const;
+  const merged = mergeChanges(local, res({}), [
+    { op: "put", table: "tasks", id: "t", fields: { reminders: [...reminders] } },
+  ]);
+  expect(merged.tasks.get("t")?.reminders).toEqual([...reminders]);
+  expect(local.tasks.get("t")?.reminders).toEqual([]);
+});

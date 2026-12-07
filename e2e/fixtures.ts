@@ -50,9 +50,9 @@ function seed(op: Sike["op"], today: string, full: boolean) {
   t("--name", "Taxes", "--area", "Body", "--kind", "date", "--end-date", at(2));
   t("--name", "Renew passport", "--area", "Self", "--kind", "date", "--end-date", at(20));
   t("--name", "Trip to Lisbon", "--area", "Work", "--kind", "date", "--start-date", at(21), "--end-date", at(25));
-  t("--name", "Mom's birthday", "--area", "Fun", "--kind", "date", "--start-date", at(30), "--all-day");
+  t("--name", "Mom's birthday", "--area", "Fun", "--kind", "date", "--start-date", at(30), "--end-date", at(30));
   t("--name", "Report", "--area", "Admin", "--kind", "date", "--end-date", today, "--end-time", "14:00");
-  t("--name", "Ana's birthday", "--area", "Fun", "--kind", "date", "--start-date", today, "--all-day");
+  t("--name", "Ana's birthday", "--area", "Fun", "--kind", "date", "--start-date", today, "--end-date", today);
   for (const [name, n] of [["Old receipt", -3], ["Return keys", -5], ["Pay rent", -9]] as const) {
     t("--name", name, "--area", "Admin", "--kind", "date", "--end-date", at(n));
   }

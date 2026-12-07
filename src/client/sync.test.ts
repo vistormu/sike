@@ -131,3 +131,27 @@ for (const reset of [false, true]) {
     expect(state.outbox.map(entry => entry.op)).toEqual([later]);
   });
 }
+
+test("v0.2.2 queued task and placement ops are converted before upload", async () => {
+  const storage = new MemoryStorage();
+  const legacy = [
+    { op: "put", table: "tasks", id: "t", fields: { name: "x", kind: "date", start_date: "2026-12-10", end_date: null, start_time: "09:00",
+      all_day: true, notify: true, warn_amount: 2, warn_unit: "days" } },
+    { op: "put", table: "placements", id: "p", fields: { weekdays: [1], notify_start: true, notify_end: false } },
+    { op: "put", table: "tasks", id: "n", fields: { name: "no legacy" } },
+  ] as unknown as SyncOp[];
+  await storage.update(state => ({ ...state, outbox: legacy.map((op, i) => ({ key: `k${i}`, op })) }));
+  const sent: SyncRequest[] = [];
+  const engine = new SyncEngine(storage, async (_url, init) => {
+    sent.push(JSON.parse(String(init.body)));
+    return response("Ada", 1);
+  });
+  await engine.syncNow();
+  expect(sent[0]!.ops).toEqual([
+    { op: "put", table: "tasks", id: "t", fields: { name: "x", kind: "date", start_date: "2026-12-10", end_date: "2026-12-10",
+      start_time: null, end_time: null, reminders: [{ amount: 0, unit: "minutes", enabled: true }, { amount: 2, unit: "days", enabled: true }] } },
+    { op: "put", table: "placements", id: "p", fields: { weekdays: [1] } },
+    { op: "put", table: "tasks", id: "n", fields: { name: "no legacy" } },
+  ]);
+  expect((await storage.read()).outbox).toEqual([]);
+});

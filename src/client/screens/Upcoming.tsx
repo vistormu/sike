@@ -17,8 +17,7 @@ function describe({ task: t, date, time, near }: UpcomingItem, today: LocalDate)
   if (t.start_date && t.end_date && t.start_date !== t.end_date) {
     return `${day(t.start_date)} – ${day(t.end_date)} · ${daysBetween(t.start_date, t.end_date) + 1} days`;
   }
-  if (t.all_day) return `${day(date)} · all day`;
-  if (t.start_date && t.end_date) return `${day(date)} · ${span(t.start_time, t.end_time)}`.replace(/ · $/, "");
+  if (t.start_date && t.end_date) return `${day(date)} · ${span(t.start_time, t.end_time) || "all day"}`;
   const left = daysBetween(today, date);
   const soon = near ? ` · ${left <= 0 ? "today" : left === 1 ? "tomorrow" : `in ${left} days`}` : "";
   return `Due ${day(date)}${time ? ` ${time}` : ""}${soon}`;

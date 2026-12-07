@@ -3,7 +3,7 @@ import type { Database } from "bun:sqlite";
 import { existsSync } from "node:fs";
 import { version as packageVersion } from "../../package.json";
 import { fromMinutes, instantToWall, isClockTime, isLocalDate, todayIn, toMinutes, wallToInstant } from "../shared/time";
-import type { Task, TaskKind, Weekday, WarnUnit } from "../shared/types";
+import type { Task, TaskKind, Weekday } from "../shared/types";
 import { TASK_KINDS } from "../shared/types";
 import { openDb } from "../server/db";
 import { migrateV1 } from "../server/migrate-v1";
@@ -34,6 +34,7 @@ const USAGE = `usage:
   sike op user list|add|edit|rm
   sike op area list|add|edit|rm
   sike op task list|add|edit|rm|reorder
+    add/edit: --reminders '[{"amount":0,"unit":"minutes","enabled":true}]' (use [] to clear)
   sike op placement list|add|rm
   sike op week show [--date YYYY-MM-DD]
   sike op notify tick [--dry-run] [--at YYYY-MM-DDTHH:MM]
@@ -41,7 +42,12 @@ const USAGE = `usage:
 
 class UsageError extends Error {}
 
-const BOOLEANS = new Set(["json", "dry-run", "all-day", "notify", "notify-start", "notify-end"]);
+const BOOLEANS = new Set(["json", "dry-run"]);
+
+const VALUE_FLAGS = new Set([
+  "user", "area", "task", "name", "emoji", "topic", "color", "position", "kind", "date", "at",
+  "days", "start", "end", "start-date", "end-date", "start-time", "end-time", "reminders",
+]);
 
 interface Args {
   pos: string[];
@@ -60,6 +66,7 @@ export function parseArgs(argv: readonly string[]): Args {
     const [rawKey, inline] = a.slice(2).split(/=(.*)/s, 2) as [string, string | undefined];
     if (BOOLEANS.has(rawKey)) flags.set(rawKey, inline === undefined ? true : inline !== "false");
     else if (rawKey.startsWith("no-") && BOOLEANS.has(rawKey.slice(3))) flags.set(rawKey.slice(3), false);
+    else if (!VALUE_FLAGS.has(rawKey)) throw new UsageError(`unknown option --${rawKey}`);
     else if (inline !== undefined) flags.set(rawKey, inline);
     else {
       const next = argv[i + 1];
@@ -84,11 +91,6 @@ function need(args: Args, key: string): string {
   return v;
 }
 
-function bool(args: Args, key: string): boolean | undefined {
-  const v = args.flags.get(key);
-  return typeof v === "boolean" ? v : undefined;
-}
-
 // "" or "none" clears a nullable field.
 function nullable(args: Args, key: string): string | null | undefined {
   const v = str(args, key);
@@ -107,15 +109,14 @@ export function parseDays(value: string): Weekday[] {
   return [...new Set(days)].sort((a, b) => a - b);
 }
 
-const UNITS: Record<string, WarnUnit> = { m: "minutes", h: "hours", d: "days", w: "weeks" };
-
-// 30m, 2h, 3d, 1w, "2 days"; none clears.
-export function parseWarn(value: string): { warn_amount: number | null; warn_unit: WarnUnit | null } {
-  if (value === "" || value === "none") return { warn_amount: null, warn_unit: null };
-  const m = /^(\d+)\s*(m|min|minutes?|h|hours?|d|days?|w|weeks?)$/.exec(value.trim());
-  const unit = m?.[2]?.[0] ? UNITS[m[2][0]] : undefined;
-  if (!m || !unit) throw new UsageError(`--warn takes an amount and unit like 30m, 2h, 3d or 1w (got ${value})`);
-  return { warn_amount: Number(m[1]), warn_unit: unit };
+function parseReminders(value: string): Task["reminders"] {
+  try {
+    const rows: unknown = JSON.parse(value);
+    if (Array.isArray(rows)) return rows; // domain services validate each row before writing
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error;
+  }
+  throw new UsageError("--reminders needs a JSON array");
 }
 
 function defined<T extends object>(obj: T): Partial<T> {
@@ -127,7 +128,7 @@ function taskFields(args: Args) {
   if (kind !== undefined && !(TASK_KINDS as readonly string[]).includes(kind)) {
     throw new UsageError(`--kind must be one of ${TASK_KINDS.join(", ")}`);
   }
-  const warn = str(args, "warn");
+  const reminders = str(args, "reminders");
   return defined({
     name: str(args, "name"),
     kind: kind as TaskKind | undefined,
@@ -135,9 +136,7 @@ function taskFields(args: Args) {
     start_time: nullable(args, "start-time"),
     end_date: nullable(args, "end-date"),
     end_time: nullable(args, "end-time"),
-    all_day: bool(args, "all-day"),
-    notify: bool(args, "notify"),
-    ...(warn === undefined ? {} : parseWarn(warn)),
+    reminders: reminders === undefined ? undefined : parseReminders(reminders),
   });
 }
 
@@ -146,8 +145,6 @@ function placementFields(args: Args): svc.NewPlacement {
     weekdays: parseDays(need(args, "days")),
     start_time: need(args, "start"),
     end_time: need(args, "end"),
-    notify_start: bool(args, "notify-start") ?? false,
-    notify_end: bool(args, "notify-end") ?? false,
   };
 }
 
@@ -214,6 +211,9 @@ interface Ctx {
 
 async function op(db: Database, args: Args, io: Io, ctx: Ctx): Promise<number> {
   const [, noun, verb] = args.pos;
+  if (args.flags.has("reminders") && !(noun === "task" && (verb === "add" || verb === "edit"))) {
+    throw new UsageError("--reminders belongs to task add or edit");
+  }
   const json = args.flags.get("json") === true;
   const print = (rows: object[], line: (row: never) => string) => {
     if (json) io.out(JSON.stringify(rows, null, 2));
@@ -303,9 +303,7 @@ async function op(db: Database, args: Args, io: Io, ctx: Ctx): Promise<number> {
     }
     case "placement list":
       print(svc.listPlacements(db, need(args, "task")), (p: svc.NewPlacement & { id: string }) =>
-        [p.id, p.weekdays.join(","), `${p.start_time}-${p.end_time}`, p.notify_start ? "start" : "", p.notify_end ? "end" : ""]
-          .join("\t")
-          .trimEnd(),
+        [p.id, p.weekdays.join(","), `${p.start_time}-${p.end_time}`].join("\t"),
       );
       return 0;
     case "placement add": {

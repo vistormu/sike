@@ -76,10 +76,11 @@ export function parseDate(text: string, today: LocalDate): LocalDate | null {
   return null;
 }
 
-// "Thu, Oct 15", plus the year when the date is more than ~6 months away.
-export function showDate(date: LocalDate, today: LocalDate): string {
+// "Thu, Oct 15" ("Oct 15" when compact), plus the year when the date is more than ~6 months away.
+export function showDate(date: LocalDate, today: LocalDate, compact = false): string {
   const far = Math.abs(daysBetween(today, date)) > 182;
-  return far ? `${formatDate(date)}, ${date.slice(0, 4)}` : formatDate(date);
+  const text = compact ? formatDate(date).replace(/^[A-Za-z]+, /, "") : formatDate(date);
+  return far ? `${text}, ${date.slice(0, 4)}` : text;
 }
 
 // the 42 days (6 monday-first weeks) of a month grid.

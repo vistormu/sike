@@ -49,7 +49,7 @@ export function Week({ state, today, wide, selected, tap, open, day, setDay, now
   const chipName = (id: string) => {
     const t = tasks.get(id);
     if (!t) return "";
-    const deadline = t.kind === "date" && !t.all_day && (!t.start_date || !t.end_date);
+    const deadline = t.kind === "date" && (!t.start_date || !t.end_date);
     const time = t.end_time ?? t.start_time;
     return deadline ? `${t.name} · due${time ? ` ${time}` : ""}` : t.name;
   };

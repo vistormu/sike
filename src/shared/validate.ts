@@ -32,12 +32,9 @@ const FIELDS: { [K in Table]: readonly (keyof Records[K])[] } = {
     "start_time",
     "end_date",
     "end_time",
-    "all_day",
-    "notify",
-    "warn_amount",
-    "warn_unit",
+    "reminders",
   ],
-  placements: ["id", "task_id", "weekdays", "start_time", "end_time", "notify_start", "notify_end"],
+  placements: ["id", "task_id", "weekdays", "start_time", "end_time"],
 };
 
 export function fieldsOf<K extends Table>(table: K): readonly (keyof Records[K])[] {
@@ -160,8 +157,6 @@ export function validatePlacement(value: unknown): Result<Placement> {
       weekdays: [...(o.weekdays as Weekday[])],
       start_time: o.start_time as string,
       end_time: o.end_time as string,
-      notify_start: bool(o, "notify_start"),
-      notify_end: bool(o, "notify_end"),
     };
     span(placement.start_time, placement.end_time, "a placement");
     return placement;
@@ -171,8 +166,6 @@ export function validatePlacement(value: unknown): Result<Placement> {
 const isDate = (v: unknown): v is string => isLocalDate(v);
 const isStartTime = (v: unknown): v is string => isClockTime(v);
 const isEndTime = (v: unknown): v is string => isClockTime(v, true);
-const isPositiveInt = (v: unknown): v is number => typeof v === "number" && Number.isSafeInteger(v) && v > 0;
-const isWarnUnit = (v: unknown): v is WarnUnit => typeof v === "string" && (WARN_UNITS as readonly string[]).includes(v);
 
 export const WARN_UNIT_MINUTES: Record<WarnUnit, number> = { minutes: 1, hours: 60, days: 1440, weeks: 10080 };
 export const MAX_WARN_MINUTES = 366 * 1440;
@@ -195,15 +188,8 @@ export function validateTask(value: unknown): Result<Task> {
       start_time: nullable(o, "start_time", isStartTime, "HH:MM from 00:00 to 23:59"),
       end_date: nullable(o, "end_date", isDate, "a date YYYY-MM-DD"),
       end_time: nullable(o, "end_time", isEndTime, "HH:MM from 00:01 to 24:00"),
-      all_day: bool(o, "all_day"),
-      notify: bool(o, "notify"),
-      warn_amount: nullable(o, "warn_amount", isPositiveInt, "a positive integer"),
-      warn_unit: nullable(o, "warn_unit", isWarnUnit, `one of ${WARN_UNITS.join(", ")}`),
+      reminders: parseReminders(o.reminders),
     };
-    if ((task.warn_amount === null) !== (task.warn_unit === null)) fail("warn_amount and warn_unit go together");
-    if (task.warn_amount !== null && task.warn_unit !== null && warnMinutes(task.warn_amount, task.warn_unit) > MAX_WARN_MINUTES) {
-      fail("a warning can come at most a year before");
-    }
     if (task.kind === "date") checkDated(task);
     else checkUndated(task);
     return task;
@@ -212,14 +198,13 @@ export function validateTask(value: unknown): Result<Task> {
 
 function checkUndated(t: Task) {
   if (t.start_date || t.start_time || t.end_date || t.end_time) fail(`a ${t.kind} task has no dates or times`);
-  if (t.all_day || t.notify || t.warn_amount !== null) fail(`a ${t.kind} task has no all_day, notify or warning`);
+  if (t.kind !== "weekly" && t.reminders.length) fail(`a ${t.kind} task has no reminders`);
 }
 
 function checkDated(t: Task) {
   if (!t.start_date && !t.end_date) fail("a dated task needs a start or an end date");
   if (t.start_time && !t.start_date) fail("start_time needs a start_date");
   if (t.end_time && !t.end_date) fail("end_time needs an end_date");
-  if (t.all_day && (t.start_time || t.end_time)) fail("an all-day task has no times");
   if (t.start_time === "24:00") fail("24:00 is valid only as an end time");
   if (!t.start_date || !t.end_date) return; // a deadline: only a start or only an end
   if (t.start_date > t.end_date) fail("start_date must not be after end_date");
@@ -257,4 +242,19 @@ export function datedShape(t: Task): DatedShape | null {
   const date = t.start_date ?? t.end_date;
   if (!date) return null;
   return { shape: "deadline", date, time: t.start_date ? t.start_time : t.end_time };
+}
+
+function parseReminders(value: unknown): Task["reminders"] {
+  if (!Array.isArray(value)) return fail("reminders must be an array");
+  return Array.from(value, (entry) => {
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) return fail("each reminder must be an object");
+    for (const key of Object.keys(entry)) {
+      if (!["amount", "unit", "enabled"].includes(key)) fail(`unknown reminder field ${key}`);
+    }
+    const amount = int(entry, "amount");
+    const unit = oneOf(entry, "unit", WARN_UNITS);
+    if (amount < 0) fail("a reminder amount must be non-negative");
+    if (warnMinutes(amount, unit) > MAX_WARN_MINUTES) fail("a reminder can come at most a year before");
+    return { amount, unit, enabled: bool(entry, "enabled") };
+  });
 }

@@ -6,6 +6,7 @@ import type { Placement, Task, User, Weekday } from "./types";
 
 const TZ = "Europe/Madrid";
 const user: User = { id: "u", name: "Ana", emoji: "🙂", ntfy_topic: "ana" };
+const reminder = (amount = 0, unit: Task["reminders"][number]["unit"] = "minutes", enabled = true) => ({ amount, unit, enabled });
 const task = (id: string, over: Partial<Task> = {}): Task => ({
   id,
   user_id: "u",
@@ -17,10 +18,7 @@ const task = (id: string, over: Partial<Task> = {}): Task => ({
   start_time: null,
   end_date: null,
   end_time: null,
-  all_day: false,
-  notify: false,
-  warn_amount: null,
-  warn_unit: null,
+  reminders: [],
   ...over,
 });
 const placement = (id: string, task_id: string, over: Partial<Placement> = {}): Placement => ({
@@ -29,8 +27,6 @@ const placement = (id: string, task_id: string, over: Partial<Placement> = {}): 
   weekdays: [1, 3],
   start_time: "18:00",
   end_time: "19:30",
-  notify_start: false,
-  notify_end: false,
   ...over,
 });
 
@@ -41,7 +37,7 @@ describe("expansion", () => {
       task("dentist", { start_date: "2026-12-02", start_time: "10:00", end_date: "2026-12-02", end_time: "11:00" }),
       task("report", { end_date: "2026-12-03", end_time: "18:00" }),
       task("trip", { start_date: "2026-12-05", end_date: "2026-12-09" }),
-      task("party", { start_date: "2026-12-04", end_date: "2026-12-04", all_day: true }),
+      task("party", { start_date: "2026-12-04", end_date: "2026-12-04" }),
       task("pending", { kind: "pending" }),
     ],
     placements: [placement("p1", "gym"), placement("orphan", "pending")],
@@ -137,20 +133,20 @@ describe("expansion", () => {
 describe("due notifications", () => {
   const at = (date: string, time: string) => wallToInstant(date, Number(time.slice(0, 2)) * 60 + Number(time.slice(3)), TZ);
 
-  test("weekly start and end follow their toggles and keep wall-clock time across dst", () => {
+  test("weekly start and lead reminders follow their enabled state and keep wall-clock time across dst", () => {
     const plan = {
       users: [user],
-      tasks: [task("Gym", { kind: "weekly" })],
-      placements: [placement("p", "Gym", { weekdays: [1, 2, 3, 4, 5, 6, 7], notify_start: true, notify_end: true })],
+      tasks: [task("Gym", { kind: "weekly", reminders: [reminder(), reminder(5), reminder(3, "minutes", false)] })],
+      placements: [placement("p", "Gym", { weekdays: [1, 2, 3, 4, 5, 6, 7] })],
     };
     for (const date of ["2026-03-28", "2026-03-29", "2026-03-30", "2026-10-25", "2026-10-26"]) {
       const due = dueNotifications(plan, at(date, "17:55"), at(date, "19:35"), TZ);
       expect(due.map((d) => [d.at, d.message])).toEqual([
+        [at(date, "17:55"), "▶ Gym starts in 5 minutes"],
         [at(date, "18:00"), "▶ Gym, until 19:30"],
-        [at(date, "19:30"), "■ Gym ended"],
       ]);
     }
-    const off = { ...plan, placements: [placement("p", "Gym", { weekdays: [1, 2, 3, 4, 5, 6, 7] })] };
+    const off = { ...plan, tasks: [task("Gym", { kind: "weekly", reminders: [reminder(0, "minutes", false)] })] };
     expect(dueNotifications(off, at("2026-12-07", "00:00"), at("2026-12-07", "23:59"), TZ)).toEqual([]);
   });
 
@@ -159,10 +155,10 @@ describe("due notifications", () => {
       users: [user],
       placements: [],
       tasks: [
-        task("Dentist", { notify: true, start_date: "2026-12-10", start_time: "10:00", end_date: "2026-12-10", end_time: "11:00" }),
-        task("Report", { notify: true, start_date: "2026-12-11", warn_amount: 2, warn_unit: "days" }),
-        task("Taxes", { end_date: "2026-12-11", end_time: "18:00", warn_amount: 90, warn_unit: "minutes" }),
-        task("Trip", { notify: true, start_date: "2026-12-12", end_date: "2026-12-14", warn_amount: 1, warn_unit: "weeks" }),
+        task("Dentist", { reminders: [reminder()], start_date: "2026-12-10", start_time: "10:00", end_date: "2026-12-10", end_time: "11:00" }),
+        task("Report", { start_date: "2026-12-11", reminders: [reminder(), reminder(2, "days")] }),
+        task("Taxes", { end_date: "2026-12-11", end_time: "18:00", reminders: [reminder(90, "minutes")] }),
+        task("Trip", { start_date: "2026-12-12", end_date: "2026-12-14", reminders: [reminder(), reminder(1, "weeks")] }),
       ],
     };
     const due = dueNotifications(plan, at("2026-12-04", "00:00"), at("2026-12-14", "23:59"), TZ);
@@ -177,7 +173,7 @@ describe("due notifications", () => {
   });
 
   test("a day-based warning across dst keeps the wall-clock time", () => {
-    const plan = { users: [user], placements: [], tasks: [task("X", { end_date: "2026-03-30", end_time: "18:00", warn_amount: 2, warn_unit: "days" })] };
+    const plan = { users: [user], placements: [], tasks: [task("X", { end_date: "2026-03-30", end_time: "18:00", reminders: [reminder(2, "days")] })] };
     const due = dueNotifications(plan, at("2026-03-28", "00:00"), at("2026-03-28", "23:59"), TZ);
     expect(due.map((d) => d.at)).toEqual([at("2026-03-28", "18:00")]);
   });
@@ -185,17 +181,16 @@ describe("due notifications", () => {
   test("a placement starting in the spring gap starts at the gap's end, before its end", () => {
     const plan = (start: string, end: string) => ({
       users: [user],
-      tasks: [task("Swim", { kind: "weekly" })],
-      placements: [placement("p", "Swim", { weekdays: [7], start_time: start, end_time: end, notify_start: true, notify_end: true })],
+      tasks: [task("Swim", { kind: "weekly", reminders: [reminder()] })],
+      placements: [placement("p", "Swim", { weekdays: [7], start_time: start, end_time: end })],
     });
     const day = [at("2026-03-29", "00:00"), at("2026-03-29", "23:59")] as const;
     const a = dueNotifications(plan("02:45", "03:15"), ...day, TZ);
     expect(a.map((d) => [d.at, d.message])).toEqual([
       [Date.UTC(2026, 2, 29, 1, 0), "▶ Swim, until 03:15"],
-      [Date.UTC(2026, 2, 29, 1, 15), "■ Swim ended"],
     ]);
     const b = dueNotifications(plan("02:15", "02:45"), ...day, TZ);
-    expect(b.map((d) => d.message)).toEqual(["▶ Swim, until 02:45", "■ Swim ended"]);
+    expect(b.map((d) => d.message)).toEqual(["▶ Swim, until 02:45"]);
   });
 
   test("a broken stored warning does not stop other reminders", () => {
@@ -203,8 +198,8 @@ describe("due notifications", () => {
       users: [user],
       placements: [],
       tasks: [
-        task("Broken", { notify: true, end_date: "2026-12-10", warn_amount: 9_000_000_000_000, warn_unit: "days" }),
-        task("Fine", { notify: true, end_date: "2026-12-10" }),
+        task("Broken", { end_date: "2026-12-10", reminders: [reminder(), reminder(9_000_000_000_000, "days")] }),
+        task("Fine", { reminders: [reminder()], end_date: "2026-12-10" }),
       ],
     };
     const due = dueNotifications(plan, at("2026-12-10", "00:00"), at("2026-12-10", "23:59"), TZ);
@@ -212,7 +207,22 @@ describe("due notifications", () => {
   });
 
   test("tasks of unknown users never notify", () => {
-    const plan = { users: [], placements: [], tasks: [task("X", { notify: true, end_date: "2026-12-10" })] };
+    const plan = { users: [], placements: [], tasks: [task("X", { reminders: [reminder()], end_date: "2026-12-10" })] };
     expect(dueNotifications(plan, at("2026-12-10", "00:00"), at("2026-12-10", "23:59"), TZ)).toEqual([]);
   });
+});
+
+test("weekly leads reach future occurrences and distinguish simultaneous deliveries", () => {
+  const gym = task("Gym", { kind: "weekly", reminders: [reminder(), reminder(0, "days"), reminder(2, "weeks")] });
+  const plan = {
+    users: [user], tasks: [gym],
+    placements: [placement("p", "Gym", { weekdays: [1] }), placement("q", "Gym", { weekdays: [1] })],
+  };
+  const now = wallToInstant("2026-03-23", 18 * 60, TZ);
+  const keys = () => dueNotifications(plan, now, now, TZ).map((d) => d.key).sort();
+  const original = keys();
+  expect(original).toHaveLength(4);
+  expect(new Set(original).size).toBe(4);
+  gym.reminders.reverse();
+  expect(keys()).toEqual(original);
 });

@@ -18,8 +18,8 @@ each user is a separate world. nothing is shared.
 - area: id, user, name, color, position. a user can have as many areas as they like, created and edited in settings. each area picks a color from the fixed palette (colors may repeat across areas). deleting an area is refused while any task belongs to it.
 - task: id, user, area, name, position, when. one task belongs to one area.
 - when, exactly one:
-  - `weekly`: 1..n placements (weekdays, start, end, notify at start, notify at end). start and end are on the same day (`docs/decisions/0008-nothing-crosses-midnight.md`).
-  - `date`: start? (date with optional time), end? (date with optional time), all day, notify, warn before (optional per-task lead time: positive amount and unit in minutes, hours, days, or weeks). having only a start or only an end creates a deadline, and both behave the same. different start and end dates create a multi-day stretch.
+  - `weekly`: 1..n placements (weekdays, start, end) and 0..n reminders (`amount` >= 0 where `0` = at start, `unit` in minutes/hours/days/weeks, `enabled` boolean). start and end are on the same day (`docs/decisions/0008-nothing-crosses-midnight.md`).
+  - `date`: start? (date with optional time), end? (date with optional time), and 0..n reminders (`amount` >= 0 where `0` = at start, `unit` in minutes/hours/days/weeks, `enabled` boolean). a date without times is untimed (all-day). having only a start or only an end creates a deadline, and both behave the same. different start and end dates create a multi-day stretch.
   - `pending`: owed, no date. ordered manually within its area group.
   - `someday`: a wish.
 
@@ -45,5 +45,5 @@ interaction is identical on every screen: a single tap selects a task in butter;
 
 ## notifications
 
-- ntfy delivers start and end of weekly placements (per-placement toggles, off by default), start of dated tasks, and deadline warnings at each task's configured lead time.
-- notifications are informational only, for example `▶ Gym, until 19:30` and `■ Gym ended`.
+- ntfy delivers every enabled reminder on weekly placements and dated tasks (`amount = 0` fires at start, `amount > 0` fires at that lead time before start; untimed dated tasks anchor at 09:00).
+- notifications are informational only, for example `▶ Gym, until 19:30`.

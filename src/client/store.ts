@@ -40,6 +40,16 @@ function checked<T>(result: Result<T>): T {
 const byPosition = (a: { position: number; id: string }, b: { position: number; id: string }) =>
   a.position - b.position || a.id.localeCompare(b.id);
 
+// rows cached before the reminders upgrade lack reminders and carry removed
+// fields (notify, all_day, ...); read only the current shape so they never crash.
+const task_ = (t: Task): Task => ({
+  id: t.id, user_id: t.user_id, area_id: t.area_id, name: t.name, position: t.position, kind: t.kind,
+  start_date: t.start_date, start_time: t.start_time, end_date: t.end_date, end_time: t.end_time,
+  reminders: Array.isArray(t.reminders) ? t.reminders : [],
+});
+const placement_ = (p: Placement): Placement =>
+  ({ id: p.id, task_id: p.task_id, weekdays: p.weekdays, start_time: p.start_time, end_time: p.end_time });
+
 export function createStore(engine: SyncEngine) {
   const listeners = new Set<() => void>();
   let toasts: Toast[] = [];
@@ -50,9 +60,9 @@ export function createStore(engine: SyncEngine) {
     const users = liveRows(records.users).map(row => plain<User>(row)).sort((a,b) => a.name.localeCompare(b.name));
     const active = users.find(user => user.id === activeUserId)?.id ?? null;
     const areas = liveRows(records.areas).filter(row => row.user_id === active).map(row => plain<Area>(row)).sort(byPosition);
-    const tasks = liveRows(records.tasks).filter(row => row.user_id === active).map(row => plain<Task>(row)).sort(byPosition);
+    const tasks = liveRows(records.tasks).filter(row => row.user_id === active).map(row => task_(plain<Task>(row))).sort(byPosition);
     const ids = new Set(tasks.map(task => task.id));
-    const placements = liveRows(records.placements).filter(row => ids.has(row.task_id)).map(row => plain<Placement>(row));
+    const placements = liveRows(records.placements).filter(row => ids.has(row.task_id)).map(row => placement_(plain<Placement>(row)));
     return { users, activeUserId: active, areas, tasks, placements, syncStatus: engine.status, toasts };
   }
 
@@ -105,7 +115,7 @@ export function createStore(engine: SyncEngine) {
 
   function placement(taskId: string, draft: PlacementDraft) {
     const old = draft.id ? required(placementsFor(taskId), draft.id, "placement") : undefined;
-    return checked(validatePlacement({ notify_start: false, notify_end: false, ...old, ...draft, id: draft.id ?? uuid(), task_id: taskId }));
+    return checked(validatePlacement({ ...old, ...draft, id: draft.id ?? uuid(), task_id: taskId }));
   }
 
   return {
@@ -151,8 +161,7 @@ export function createStore(engine: SyncEngine) {
       const group = state.tasks.filter(t => t.area_id === draft.area_id && t.kind === draft.kind);
       const positions = group.map(t => t.position);
       const position = draft.kind === "pending" ? Math.min(1, ...positions) - 1 : Math.max(-1, ...positions) + 1;
-      const dates = { start_date: null, start_time: null, end_date: null, end_time: null,
-        all_day: false, notify: false, warn_amount: null, warn_unit: null };
+      const dates = { start_date: null, start_time: null, end_date: null, end_time: null, reminders: [] };
       const row = checked(validateTask({ ...old, ...dates, ...(old?.kind === draft.kind ? old : {}),
         position: old?.kind === draft.kind && old.area_id === draft.area_id ? old.position : position,
         ...draft, id: draft.id ?? uuid(), user_id: user().id }));

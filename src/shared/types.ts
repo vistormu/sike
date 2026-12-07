@@ -54,6 +54,12 @@ export interface Area {
   position: number;
 }
 
+export interface Reminder {
+  amount: number;
+  unit: WarnUnit;
+  enabled: boolean;
+}
+
 export interface Task {
   id: string;
   user_id: string;
@@ -66,10 +72,7 @@ export interface Task {
   start_time: ClockTime | null;
   end_date: LocalDate | null;
   end_time: ClockTime | null;
-  all_day: boolean;
-  notify: boolean;
-  warn_amount: number | null;
-  warn_unit: WarnUnit | null;
+  reminders: Reminder[];
 }
 
 export interface Placement {
@@ -78,8 +81,6 @@ export interface Placement {
   weekdays: Weekday[];
   start_time: ClockTime;
   end_time: ClockTime;
-  notify_start: boolean;
-  notify_end: boolean;
 }
 
 export interface Records {

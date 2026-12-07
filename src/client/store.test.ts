@@ -122,3 +122,33 @@ test("test notification flushes the edited topic first and reports offline failu
   expect(calls[0]?.body.ops.at(-1).fields).toEqual({ ntfy_topic: "new-topic" });
   expect(calls[1]?.body).toEqual({ user_id: id });
 });
+
+test("a cached task from before reminders reads with none and still saves", async () => {
+  const { store, engine, area_id } = await setup();
+  try {
+    const { id: user_id } = store.getSnapshot().users[0]!;
+    engine.state.records.tasks.set("p", { id: "p", user_id, area_id, name: "old", position: 0, kind: "date", start_date: "2026-12-10",
+      start_time: null, end_date: null, end_time: null, all_day: false, notify: true, warn_amount: 1, warn_unit: "days",
+      rev: 1, deleted: false } as never);
+    engine.state.records.placements.set("q", { id: "q", task_id: "p", weekdays: [1], start_time: "09:00", end_time: "10:00",
+      notify_start: true, notify_end: false, rev: 1, deleted: false } as never);
+    store.showToast("refresh"); // publishes a fresh read
+    const old = store.getSnapshot().tasks.find(t => t.id === "p")!;
+    expect(old.reminders).toEqual([]);
+    expect(Object.keys(old)).not.toContain("notify");
+    expect(Object.keys(store.getSnapshot().placements[0]!)).not.toContain("notify_start");
+    expect(await store.saveTask({ id: "p", name: "renamed", kind: "date", area_id, start_date: "2026-12-10", reminders: [] })).toBe("p");
+    expect(store.getSnapshot().tasks.find(t => t.id === "p")!.name).toBe("renamed");
+  } finally { engine.stop(); }
+});
+
+test("switching a weekly task with reminders to someday clears them", async () => {
+  const { store, engine, area_id } = await setup();
+  try {
+    const id = await store.saveTask({ name: "gym", kind: "weekly", area_id, reminders: [{ amount: 10, unit: "minutes", enabled: true }] },
+      [{ weekdays: [1], start_time: "18:00", end_time: "19:00" }]);
+    expect(store.getSnapshot().tasks[0]!.reminders).toHaveLength(1);
+    expect(await store.saveTask({ id: id!, name: "gym", kind: "someday", area_id, reminders: [] })).toBe(id);
+    expect(store.getSnapshot().tasks[0]).toMatchObject({ kind: "someday", reminders: [] });
+  } finally { engine.stop(); }
+});

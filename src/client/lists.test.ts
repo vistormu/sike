@@ -8,7 +8,7 @@ import { SyncEngine } from "./sync";
 const task = (id: string, fields: Partial<Task> = {}): Task => ({
   id, user_id: "u", area_id: "a", name: id, position: 0, kind: "pending",
   start_date: null, start_time: null, end_date: null, end_time: null,
-  all_day: false, notify: false, warn_amount: null, warn_unit: null, ...fields,
+  reminders: [], ...fields,
 });
 
 test("0007: the drop index counts sibling midpoints above the pointer", () => {

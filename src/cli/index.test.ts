@@ -6,12 +6,14 @@ import { join } from "node:path";
 import { version } from "../../package.json";
 import { currentRev, openDb } from "../server/db";
 import { wallToInstant } from "../shared/time";
-import { type Io, parseDays, parseWarn, run, VERSION } from "./index";
+import { type Io, parseDays, run, VERSION } from "./index";
 
 let db: Database;
 let out: string[];
 let err: string[];
 let sent: { url: string; body: string }[];
+const atStart = [{ amount: 0, unit: "minutes", enabled: true }];
+const before = [{ amount: 2, unit: "days", enabled: false }];
 const now = wallToInstant("2026-12-02", 12 * 60, "Europe/Madrid"); // a wednesday
 
 beforeEach(() => {
@@ -64,16 +66,21 @@ describe("op", () => {
     await sike("op", "area", "edit", extra, "--color", "sage");
     const rev = currentRev(db);
 
-    const gym = await sike("op", "task", "add", "--area", "Body", "--name", "Gym", "--kind", "weekly", "--days", "mon,wed", "--start", "18:00", "--end", "19:30", "--notify-start");
+    const gym = await sike("op", "task", "add", "--area", "Body", "--name", "Gym", "--kind", "weekly", "--days", "mon,wed", "--start", "18:00", "--end", "19:30", "--reminders", JSON.stringify(atStart));
     expect(currentRev(db)).toBe(rev + 2);
     const placements = await json<{ id: string; weekdays: number[] }[]>("op", "placement", "list", "--task", gym);
     expect(placements.map((p) => p.weekdays)).toEqual([[1, 3]]);
     const p2 = await sike("op", "placement", "add", "--task", gym, "--days", "5", "--start", "07:00", "--end", "08:00");
     await sike("op", "placement", "rm", p2);
 
-    const report = await sike("op", "task", "add", "--area", "Work", "--name", "Report", "--kind", "date", "--start-date", "2026-12-03", "--warn", "2d");
-    const edited = await json<{ start_date: string | null; end_date: string; warn_unit: string }>("op", "task", "edit", report, "--start-date", "none", "--end-date", "2026-12-04");
-    expect(edited).toMatchObject({ start_date: null, end_date: "2026-12-04", warn_unit: "days" });
+    const report = await sike("op", "task", "add", "--area", "Work", "--name", "Report", "--kind", "date", "--start-date", "2026-12-03", "--reminders", JSON.stringify(before));
+    const edited = await json<{ start_date: string | null; end_date: string; reminders: typeof before }>("op", "task", "edit", report, "--start-date", "none", "--end-date", "2026-12-04");
+    expect(edited).toMatchObject({ start_date: null, end_date: "2026-12-04", reminders: before });
+
+    const updateReminders = (rows: typeof before) =>
+      json<{ reminders: typeof before }>("op", "task", "edit", report, "--reminders", JSON.stringify(rows));
+    expect((await updateReminders([...atStart, ...before])).reminders).toEqual([...atStart, ...before]);
+    expect((await updateReminders([])).reminders).toEqual([]);
 
     await sike("op", "user", "edit", userId, "--name", "Ana M");
     expect(await sike("op", "user", "list")).toContain("Ana M");
@@ -136,7 +143,7 @@ describe("op", () => {
 
   test("notify tick and notify test", async () => {
     await sike("op", "user", "add", "--name", "Ana", "--topic", "ana");
-    await sike("op", "task", "add", "--area", "Body", "--name", "Gym", "--kind", "weekly", "--days", "3", "--start", "18:00", "--end", "19:30", "--notify-start");
+    await sike("op", "task", "add", "--area", "Body", "--name", "Gym", "--kind", "weekly", "--days", "3", "--start", "18:00", "--end", "19:30", "--reminders", JSON.stringify(atStart));
     expect(await sike("op", "notify", "tick", "--dry-run", "--at", "2026-12-02T18:03")).toBe("due\t2026-12-02 18:00\tana\t▶ Gym, until 19:30");
     expect(sent).toEqual([]);
     expect(await sike("op", "notify", "tick", "--at", "2026-12-02T18:03")).toStartWith("sent\t");
@@ -164,8 +171,17 @@ describe("backup", () => {
 test("parsers", () => {
   expect(parseDays("wed,1,Mon")).toEqual([1, 3]);
   expect(() => parseDays("funday")).toThrow();
-  expect(parseWarn("90m")).toEqual({ warn_amount: 90, warn_unit: "minutes" });
-  expect(parseWarn("1 week")).toEqual({ warn_amount: 1, warn_unit: "weeks" });
-  expect(parseWarn("none")).toEqual({ warn_amount: null, warn_unit: null });
-  expect(() => parseWarn("2 months")).toThrow();
+});
+
+test("removed options and invalid reminders leave the task unchanged", async () => {
+  await sike("op", "user", "add", "--name", "Ana");
+  const task = await sike("op", "task", "add", "--area", "Home", "--name", "Taxes", "--kind", "date", "--end-date", "2026-12-10");
+  const edit = ["op", "task", "edit", task];
+  const rev = currentRev(db);
+  for (const flag of ["notify", "no-notify", "all-day", "warn", "warn-unit", "warn-amount", "notify-start", "notify-end"]) {
+    expect(await run([...edit, "--" + flag + "=1"], io())).toBe(2);
+  }
+  for (const bad of ["{}", "null", "["]) expect(await run([...edit, "--reminders", bad], io())).toBe(2);
+  expect(await run([...edit, "--reminders", '[{"amount":0,"unit":"minutes"}]'], io())).toBe(1);
+  expect(currentRev(db)).toBe(rev);
 });

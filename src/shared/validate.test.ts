@@ -13,10 +13,7 @@ const task = (over: Partial<Task> = {}): Task => ({
   start_time: null,
   end_date: null,
   end_time: null,
-  all_day: false,
-  notify: false,
-  warn_amount: null,
-  warn_unit: null,
+  reminders: [],
   ...over,
 });
 
@@ -46,16 +43,16 @@ describe("deadlines", () => {
     bad({ end_time: "10:00", start_date: "2026-12-10" }, "end_time needs");
   });
 
-  test("warnings need a positive integer amount and a unit", () => {
-    ok({ end_date: "2026-12-10", warn_amount: 2, warn_unit: "days" });
-    for (const unit of ["minutes", "hours", "days", "weeks"] as const) ok({ end_date: "2026-12-10", warn_amount: 1, warn_unit: unit });
-    bad({ end_date: "2026-12-10", warn_amount: 0, warn_unit: "days" });
-    bad({ end_date: "2026-12-10", warn_amount: 1.5, warn_unit: "days" });
-    bad({ end_date: "2026-12-10", warn_amount: 2, warn_unit: "months" as never });
-    bad({ end_date: "2026-12-10", warn_amount: 2 }, "go together");
-    ok({ end_date: "2026-12-10", warn_amount: 52, warn_unit: "weeks" });
-    bad({ end_date: "2026-12-10", warn_amount: 53, warn_unit: "weeks" }, "at most a year");
-    bad({ end_date: "2026-12-10", warn_amount: 9_000_000_000_000, warn_unit: "days" }, "at most a year");
+  test("weekly and dated tasks accept zero and muted reminders", () => {
+    const reminders: Task["reminders"] = [{ amount: 0, unit: "hours", enabled: true }, { amount: 52, unit: "weeks", enabled: false }];
+    ok({ kind: "weekly", reminders });
+    ok({ end_date: "2026-12-10", reminders });
+    const row = reminders[0];
+    for (const invalid of [null, {}, [null], [{ ...row, amount: -1 }], [{ ...row, amount: 1.5 }],
+      [{ ...row, unit: "months" }], [{ ...row, amount: 53, unit: "weeks" }], [{ ...row, enabled: 0 }],
+      [{ ...row, extra: true }], [{ amount: 0, unit: "minutes" }]]) {
+      expect(validateTask({ ...task({ kind: "weekly" }), reminders: invalid }).ok).toBe(false);
+    }
   });
 });
 
@@ -80,12 +77,12 @@ describe("spans and midnight", () => {
   });
 
   test("all-day tasks have no times", () => {
-    ok({ start_date: "2026-12-10", all_day: true });
-    bad({ start_date: "2026-12-10", start_time: "10:00", all_day: true }, "all-day");
+    ok({ start_date: "2026-12-10" });
+    expect(validateTask({ ...task({ start_date: "2026-12-10" }), all_day: true }).ok).toBe(false);
   });
 
   test("placements: same day, sorted unique weekdays", () => {
-    const p = { id: "p", task_id: "t", weekdays: [1, 3], start_time: "18:00", end_time: "19:30", notify_start: true, notify_end: false };
+    const p = { id: "p", task_id: "t", weekdays: [1, 3], start_time: "18:00", end_time: "19:30" };
     expect(validatePlacement(p).ok).toBe(true);
     expect(validatePlacement({ ...p, end_time: "24:00" }).ok).toBe(true);
     expect(validatePlacement({ ...p, start_time: "23:00", end_time: "01:00" }).ok).toBe(false);
@@ -101,7 +98,7 @@ describe("kinds", () => {
     for (const kind of ["weekly", "pending", "someday"] as const) {
       ok({ kind });
       bad({ kind, start_date: "2026-12-10" });
-      bad({ kind, notify: true });
+      if (kind !== "weekly") bad({ kind, reminders: [{ amount: 0, unit: "minutes", enabled: false }] });
     }
   });
 

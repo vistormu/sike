@@ -149,7 +149,7 @@ export function Pending({ state, selected, tap, open }: ScreenProps) {
                       style={{
                         transform: moving ? `translateY(${shift(t, i)}px)` : undefined,
                         transition: dragging ? "none" : "transform 120ms",
-                        zIndex: dragging ? 10 : undefined,
+                        zIndex: dragging ? 10 : selected === t.id ? 1 : undefined,
                       }}>
                       <Row plate="card" meta="::" id={`pending-${t.id}`} selected={selected === t.id || dragging}
                         onTap={() => { if (!suppressClick.current) tap(t.id); }}
