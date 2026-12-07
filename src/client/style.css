@@ -106,3 +106,10 @@
     font-weight: var(--text-body--font-weight);
   }
 }
+
+/* prevent iOS Safari auto-zoom on input focus (< 16px triggers zoom). */
+@media (max-width: 767px) {
+  input, textarea, select {
+    font-size: 16px;
+  }
+}
